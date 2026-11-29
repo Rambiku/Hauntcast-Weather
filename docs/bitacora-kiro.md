@@ -130,3 +130,35 @@ memoria del catálogo, y `python manage.py check` con cero errores.
 están implementados y verificados. Los seeds son idempotentes y ejecutables sobre el schema
 real. El contrato de la API y la spec de M1 reflejan fielmente el código que existe en el
 repositorio.
+
+---
+
+## 29 de noviembre de 2026
+
+### Spec `m4-risk-scale` — primera pieza de M4 separada para desbloquear M3a
+
+**Qué se hizo con Kiro:**
+
+- Se creó la spec completa (`requirements.md`, `design.md`, `tasks.md`) de `services/risk_scale.py`
+  como una pieza pequeña e independiente de M4. Así los proveedores de M3a pueden llamar a la
+  conversión de niveles antes de que exista el motor de alertas. La implementación se ejecutó
+  siguiendo `tasks.md`.
+
+- **Decisión durante la revisión:** `cap_estimated` acepta floats enteros (`3.0` se trata como 3).
+  Devolver 2 para `3.0` habría bajado el riesgo, lo que contradice la regla "lo desconocido
+  nunca baja el riesgo".
+
+- **Error detectado en revisión:** el `design.md` generado afirmaba que `services/__init__.py` ya
+  existía. Al comprobarlo en el repositorio se vio que no. Se corrigieron el diseño y las tareas
+  antes de implementar.
+
+- **Tests de propiedad (Hypothesis):** verifican totalidad y rango (siempre un `int` de 0 a 4, sin
+  lanzar excepciones), que la entrada desconocida da 2, la tolerancia de formato, y que
+  `cap_estimated` está acotada por 3, es idempotente y es monótona. No encontraron ningún bug en
+  el código.
+
+**Resultado:** 162 tests en `tests/test_m4_risk_scale.py` y 237 en la suite completa, todos en verde.
+`python manage.py check` pasa sin incidencias.
+
+**Limitación conocida:** la comparación recorta los bordes e ignora mayúsculas, pero no colapsa los
+espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.

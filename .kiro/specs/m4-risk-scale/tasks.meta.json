@@ -1,0 +1,167 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create the `services` package marker": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967185726
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967189717
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967225013
+      }
+    ],
+    "2. Create `services/risk_scale.py` with the exact code from the design": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967185858
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967227840
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967271913
+      }
+    ],
+    "3. Checkpoint - Verify the module imports and Django still starts": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967186091
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967275066
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967289756
+      }
+    ],
+    "4.1 Write example-based tests for the three text mappings": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967186225
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967295866
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967699371
+      }
+    ],
+    "4.2 Write example-based tests for `cap_estimated`": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967186345
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967702379
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967732401
+      }
+    ],
+    "5. Final checkpoint - Full test suite green": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967186488
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967972423
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795968022719
+      }
+    ],
+    "6. Add a dated entry to `docs/bitacora-kiro.md`": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967186639
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795968023389
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795968067697
+      }
+    ],
+    "4. Create `tests/test_m4_risk_scale.py`": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967732703
+      }
+    ],
+    "4.3 Write property tests for totality and unknown input (Properties 1 and 2)": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967739500
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967795254
+      }
+    ],
+    "4.4 Write property tests for format tolerance and `cap_estimated` (Properties 3 and 4)": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967796007
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967931783
+      }
+    ],
+    "4.5 Write property tests for monotonic tables and floors (Properties 5 and 6)": [
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967932829
+      },
+      {
+        "executionId": "c7ff9d1c-19b6-4d3d-a2dc-db598c147840",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795967971819
+      }
+    ]
+  }
+}
