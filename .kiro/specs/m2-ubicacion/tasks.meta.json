@@ -1,0 +1,235 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create `apps/locations/cache.py` — in-memory cache and coordinate helpers": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811595772
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811603360
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811636409
+      }
+    ],
+    "2.1 Implement `ExternalServiceError(Exception)` with `service: str` and `detail: str` attributes": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811597706
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811606043
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811638834
+      }
+    ],
+    "2.2 Implement `reverse_geocode(lat, lon)` for Nominatim": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811599139
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811942617
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812080655
+      }
+    ],
+    "2.3 Implement `search_cities(q)` for Open-Meteo Geocoding": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811599342
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811945294
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812083062
+      }
+    ],
+    "3. Extend `apps/locations/repositories.py` — add M2 query methods": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811599647
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812085451
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812154136
+      }
+    ],
+    "4. Update `apps/locations/views.py` — add `ResolveView` and `SearchView`": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811599812
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812156967
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812195719
+      }
+    ],
+    "5. Update `apps/locations/urls.py` — register the two new routes": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811600002
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812198376
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795813750997
+      }
+    ],
+    "6. Checkpoint — verify wiring before writing tests": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811600214
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795813753502
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795814525206
+      }
+    ],
+    "9. Final checkpoint — full test suite green": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795811600497
+      },
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795814531217
+      },
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962375650
+      }
+    ],
+    "2. Create `apps/locations/external.py` — HTTP client for Nominatim and Open-Meteo Geocoding": [
+      {
+        "executionId": "0fc6dd4c-67b9-4db4-9365-94bdde452a16",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795812083123
+      }
+    ],
+    "7.1 Write property test for `round_coords` within tolerance": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962381726
+      }
+    ],
+    "7. Create `tests/test_m2_properties.py` — Hypothesis property-based tests": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962381806
+      }
+    ],
+    "7.2 Write property test for `round_coords` idempotence": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962382269
+      }
+    ],
+    "7.3 Write property test for `normalize_query` idempotence": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962382763
+      }
+    ],
+    "7.4 Write property test for `normalize_query` output format": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962383586
+      }
+    ],
+    "7.5 Write property test for `LocationCache` expiry invariant": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962384362
+      }
+    ],
+    "8.1 Write unit tests for `ResolveView` parameter validation": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962385022
+      }
+    ],
+    "8. Create `tests/test_m2_foundations.py` — unit tests with mocks": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962385135
+      }
+    ],
+    "8.2 Write unit tests for `ResolveView` cache and Nominatim paths": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962385732
+      }
+    ],
+    "8.3 Write unit tests for `SearchView`": [
+      {
+        "executionId": "2ee265ed-0ccf-4ebd-a782-e857a66877ba",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1795962386367
+      }
+    ]
+  }
+}
