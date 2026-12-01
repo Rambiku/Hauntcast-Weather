@@ -1,0 +1,86 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "generated": 1732536000000,
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=-16.4&longitude=-71.55&maxradiuskm=300&minmagnitude=4.5&starttime=2026-11-24T12%3A00%3A00Z&endtime=2026-11-25T12%3A00%3A00Z",
+    "title": "USGS Earthquakes",
+    "status": 200,
+    "api": "1.14.0",
+    "count": 2
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 5.2,
+        "place": "23 km SE of Arequipa, Peru",
+        "time": 1732492800000,
+        "updated": 1732493200000,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000abc1",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000abc1&format=geojson",
+        "felt": null,
+        "cdi": null,
+        "mmi": null,
+        "alert": null,
+        "status": "reviewed",
+        "tsunami": 0,
+        "sig": 420,
+        "net": "us",
+        "code": "7000abc1",
+        "ids": ",us7000abc1,",
+        "sources": ",us,",
+        "types": ",origin,phase-data,",
+        "nst": 68,
+        "dmin": 0.218,
+        "rms": 0.72,
+        "gap": 54,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 5.2 - 23 km SE of Arequipa, Peru"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-71.32, -16.57, 109.0]
+      },
+      "id": "us7000abc1"
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 6.8,
+        "place": "57 km SW of Camaná, Peru",
+        "time": 1732478400000,
+        "updated": 1732479000000,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000abc2",
+        "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000abc2&format=geojson",
+        "felt": 1250,
+        "cdi": 7.2,
+        "mmi": 7.0,
+        "alert": "orange",
+        "status": "reviewed",
+        "tsunami": 1,
+        "sig": 1050,
+        "net": "us",
+        "code": "7000abc2",
+        "ids": ",us7000abc2,",
+        "sources": ",us,",
+        "types": ",origin,phase-data,shakemap,losspager,",
+        "nst": 142,
+        "dmin": 0.098,
+        "rms": 0.89,
+        "gap": 32,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 6.8 - 57 km SW of Camaná, Peru"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-73.12, -16.78, 35.0]
+      },
+      "id": "us7000abc2"
+    }
+  ],
+  "bbox": [-73.12, -16.78, 35.0, -71.32, -16.57, 109.0]
+}

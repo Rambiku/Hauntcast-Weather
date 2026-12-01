@@ -406,8 +406,11 @@ Cada fuente implementa lo mismo y devuelve alertas ya normalizadas:
 class WeatherProvider(Protocol):
     name: str                       # "senamhi", "nws", ...
     def covers(self, country_code: str) -> bool: ...
-    def fetch_alerts(self, lat: float, lon: float) -> list[HazardAlert]: ...
+    def fetch_alerts(self, lat: float, lon: float) -> ProviderResult: ...
 ```
+
+donde `ProviderResult` contiene `ok: bool`, `alerts: list[HazardAlert]` y `error: str | None`.
+Un proveedor **nunca lanza excepciones**: si falla, devuelve `ok=False` con la descripción del error.
 
 El motor elige los proveedores según el país: Perú → SENAMHI + Open-Meteo + USGS; EE. UU. → NWS + USGS;
 México → SMN + Open-Meteo + USGS; otros → Open-Meteo + USGS. Junta los resultados, quita duplicados
@@ -524,16 +527,16 @@ Lo que sí se repite en **cada** módulo: crear su spec en Kiro, trabajar en su 
 Va en dos partes, en este orden. Lo **global** primero garantiza que la demo funcione en cualquier lugar.
 
 **M3a (primero):**
-- [ ] `open_meteo.py`: pronóstico → riesgos estimados con umbrales (lluvia, viento, helada, calor, UV, tormenta).
-- [ ] `nws.py`: alertas oficiales de EE. UU. → slug + nivel.
-- [ ] `usgs.py`: sismos recientes cerca.
+- [x] `open_meteo.py`: pronóstico → riesgos estimados con umbrales (lluvia, viento, helada, calor, UV, tormenta).
+- [x] `nws.py`: alertas oficiales de EE. UU. → slug + nivel.
+- [x] `usgs.py`: sismos recientes cerca.
 
 **M3b (después):**
-- [ ] `senamhi.py`: las 4 capas de GeoSINPAD → slug + nivel (cuidado con la escala de la capa hidrológica).
-- [ ] `smn.py`: pronóstico por municipio → riesgos estimados.
-- [ ] (Opcional) `gdacs.py`.
+- [x] `senamhi.py`: las 4 capas de GeoSINPAD → slug + nivel (cuidado con la escala de la capa hidrológica).
+- [x] `smn.py`: pronóstico por municipio → riesgos estimados.
+- [x] `gdacs.py`: eventos globales (ciclon_tropical, volcan, sequia y otros) dentro de 500 km.
 
-**Listo cuando:** cada proveedor tiene pruebas con respuestas reales guardadas (fixtures) y devuelve `HazardAlert` válidos.
+**Listo cuando:** cada proveedor tiene pruebas con respuestas reales guardadas (fixtures) y devuelve `ProviderResult` válidos. `pytest tests/test_m3a_providers.py` y `pytest tests/test_m3b_providers.py` pasan en verde.
 
 ### M4 · Motor de riesgo y API — *Gabriel* · necesita M2 + M3a + slugs de M1
 

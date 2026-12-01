@@ -162,3 +162,22 @@ repositorio.
 
 **Limitación conocida:** la comparación recorta los bordes e ignora mayúsculas, pero no colapsa los
 espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.
+
+---
+
+---
+
+## 1 de diciembre de 2026
+
+### Spec M3a/M3b: proveedores meteorológicos y validación de respuestas
+
+**Qué se trabajó con Kiro:**
+
+- Se completaron y revisaron los adaptadores M3a (`Open-Meteo`, `NWS`, `USGS`) y M3b (`SENAMHI`, `SMN`, `GDACS`) contra sus requisitos y el contrato compartido de `WeatherProvider` y `ProviderResult`.
+- Se reforzó la validación de respuestas de NWS y SENAMHI: un `features: []` válido significa que no hay alertas; una estructura ausente o mal formada se reporta como error de fuente.
+- Se validó el conjunto nacional de SMN y las mediciones del municipio más cercano para evitar convertir datos incompletos en un resultado aparentemente tranquilo.
+- Se alinearon los textos generados por SMN y los títulos de respaldo de SENAMHI al inglés. El texto copiado directamente de la fuente se conserva en su idioma original para mantener la redacción oficial, y esta excepción quedó descrita en `docs/api-contract.md`.
+- Se aclaró que SENAMHI puede devolver `ok=False` junto con alertas de las capas que sí respondieron. Se actualizó la documentación de `ProviderResult` para reflejar los resultados parciales.
+- Se añadieron pruebas para respuestas mal formadas, respuestas válidas sin alertas, datos SMN incompletos y mensajes generados. Los proveedores se probaron con fixtures y mocks, sin llamadas HTTP reales.
+
+**Impacto medible:** `pytest tests/test_m3a_providers.py -v` pasa con 56 pruebas y `pytest tests/test_m3b_providers.py -v` con 66. `python manage.py check` y `git diff --check` terminan sin errores. Los conteos se registraron en `.kiro/specs/m3-providers/tasks.md`.

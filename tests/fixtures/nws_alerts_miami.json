@@ -1,0 +1,93 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "urn:oid:2.49.0.1.840.0.abc123",
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.abc123",
+        "event": "Flood Warning",
+        "severity": "Severe",
+        "headline": "Flood Warning issued November 25 at 7:00AM EST until November 26 at 12:00AM EST",
+        "description": "* WHAT...Flooding caused by excessive rainfall continues.\n\n* WHERE...Portions of southeast Florida, including Miami-Dade County.\n\n* WHEN...Until midnight EST Wednesday night.\n\n* IMPACTS...Areas of flooding including roads and low-lying areas near streams and creeks.",
+        "instruction": "Turn Around, Don't Drown when encountering flooded roads. Most flood deaths occur in vehicles. Be especially cautious at night when it is harder to recognize the dangers of flooding.",
+        "onset": "2026-11-25T12:00:00Z",
+        "effective": "2026-11-25T12:00:00Z",
+        "expires": "2026-11-26T05:00:00Z",
+        "areaDesc": "Miami-Dade; Broward",
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "urgency": "Immediate",
+        "certainty": "Observed",
+        "senderName": "NWS Miami FL"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "urn:oid:2.49.0.1.840.0.def456",
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.def456",
+        "event": "Excessive Heat Warning",
+        "severity": "Extreme",
+        "headline": "Excessive Heat Warning issued November 25 at 7:00AM EST until November 26 at 8:00PM EST",
+        "description": "* WHAT...Dangerously hot conditions with heat index values up to 115 degrees.\n\n* WHERE...Miami-Dade and Broward Counties.\n\n* WHEN...Until 8 PM EST Wednesday.\n\n* IMPACTS...Extreme heat will significantly increase the potential for heat related illnesses.",
+        "instruction": "Drink plenty of fluids, stay in an air-conditioned room, stay out of the sun, and check up on relatives and neighbors.",
+        "onset": "2026-11-25T12:00:00Z",
+        "effective": "2026-11-25T12:00:00Z",
+        "expires": "2026-11-27T01:00:00Z",
+        "areaDesc": "Miami-Dade; Broward",
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "urgency": "Immediate",
+        "certainty": "Likely",
+        "senderName": "NWS Miami FL"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "urn:oid:2.49.0.1.840.0.ghi789",
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.ghi789",
+        "event": "High Wind Warning",
+        "severity": "Moderate",
+        "headline": "High Wind Warning issued November 25 at 7:00AM EST until November 25 at 10:00PM EST",
+        "description": "* WHAT...North winds 25 to 35 mph with gusts up to 60 mph.\n\n* WHERE...Miami-Dade County.\n\n* WHEN...Until 10 PM EST this evening.",
+        "instruction": "Secure outdoor objects and be prepared for power outages. Travel will be difficult, especially for high profile vehicles.",
+        "onset": "2026-11-25T12:00:00Z",
+        "effective": "2026-11-25T12:00:00Z",
+        "expires": "2026-11-26T03:00:00Z",
+        "areaDesc": "Miami-Dade",
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "urgency": "Urgent",
+        "certainty": "Likely",
+        "senderName": "NWS Miami FL"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "urn:oid:2.49.0.1.840.0.jkl000",
+      "properties": {
+        "id": "urn:oid:2.49.0.1.840.0.jkl000",
+        "event": "Special Weather Statement",
+        "severity": "Minor",
+        "headline": "Special Weather Statement — event type not in our mapping",
+        "description": "Some weather statement that we do not map to any slug.",
+        "instruction": null,
+        "onset": "2026-11-25T12:00:00Z",
+        "effective": "2026-11-25T12:00:00Z",
+        "expires": "2026-11-25T18:00:00Z",
+        "areaDesc": "Miami-Dade",
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "urgency": "Expected",
+        "certainty": "Possible",
+        "senderName": "NWS Miami FL"
+      }
+    }
+  ]
+}

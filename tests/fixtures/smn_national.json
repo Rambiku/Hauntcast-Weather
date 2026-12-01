@@ -1,0 +1,35 @@
+[
+  {
+    "nes": "Jalisco",
+    "nmun": "Guadalajara",
+    "lat": 20.67,
+    "lon": -103.35,
+    "prec": 28.0,
+    "tmax": 30.5,
+    "tmin": 18.0,
+    "velvien": 25.0,
+    "dirviengrados": 180
+  },
+  {
+    "nes": "Ciudad de México",
+    "nmun": "Cuauhtémoc",
+    "lat": 19.43,
+    "lon": -99.13,
+    "prec": 2.0,
+    "tmax": 24.0,
+    "tmin": 15.0,
+    "velvien": 20.0,
+    "dirviengrados": 90
+  },
+  {
+    "nes": "Yucatán",
+    "nmun": "Mérida",
+    "lat": 20.97,
+    "lon": -89.62,
+    "prec": 5.0,
+    "tmax": 35.0,
+    "tmin": 22.0,
+    "velvien": 30.0,
+    "dirviengrados": 270
+  }
+]
