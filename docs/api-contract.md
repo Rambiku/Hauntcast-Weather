@@ -8,6 +8,12 @@ JSON keys are in `snake_case`. Timestamps are UTC ISO 8601 (e.g. `2026-11-24T18:
 **Language policy:** all text returned by the API is in **English**. Language switching
 (English / Spanish) is handled entirely by the frontend.
 
+**Exception - verbatim source text:** provider-generated titles and descriptions
+are in English. Text copied directly from an official source (such as SENAMHI
+`DESCRIPCIO`, `TITULO`, `PELIGRO_NI` or `RECOMENDAC`) may remain in the source
+language to preserve the authority's wording. The frontend may display a
+translated summary alongside it, while keeping the source text available.
+
 ---
 
 ## Endpoints
@@ -220,7 +226,7 @@ class HazardAlert:
 class ProviderResult:
     source: str              # provider name, matches HazardAlert.source
     ok: bool                 # True = fetch succeeded; False = fetch failed
-    alerts: list[HazardAlert]  # always [] when ok=False
+    alerts: list[HazardAlert]  # may contain partial results for multi-request providers
     error: str | None        # None when ok=True; error description when ok=False
 ```
 
@@ -233,7 +239,8 @@ class WeatherProvider(Protocol):
     def covers(self, country_code: str) -> bool: ...
 
     def fetch_alerts(self, lat: float, lon: float) -> ProviderResult:
-        """MUST NOT raise. On failure return ProviderResult(ok=False, alerts=[], error=...)."""
+        """MUST NOT raise. Failures return ok=False and an error; multi-request
+        providers may retain alerts returned by successful subrequests."""
         ...
 ```
 

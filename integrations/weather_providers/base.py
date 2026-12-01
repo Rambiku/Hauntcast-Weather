@@ -38,8 +38,11 @@ class ProviderResult:
     the source was reachable but found no active hazards for that point) and
     ``error`` is None.
 
-    When ``ok`` is False the fetch failed; ``alerts`` is always an empty list
-    and ``error`` contains a human-readable description of the failure.
+    When ``ok`` is False the fetch failed or was partial, and ``error`` contains
+    a human-readable description. Single-request providers return no alerts on
+    failure. A provider that queries independent sources (such as SENAMHI's
+    layers) may retain alerts from successful requests while reporting failures
+    from the others.
 
     The alert engine (M4) uses ``ok`` and ``error`` to populate the
     ``sources_status`` array in the /api/v1/risk response, so the frontend can
@@ -75,7 +78,9 @@ class WeatherProvider(Protocol):
           All errors — network timeouts, malformed responses, missing
           credentials, HTTP non-2xx, etc. — must be caught internally.
         - On failure: return ProviderResult(source=self.name, ok=False,
-          alerts=[], error="<human-readable description>").
+          alerts=[], error="<human-readable description>"). A provider that
+          makes multiple independent requests may retain alerts from
+          successful requests while reporting the failed ones in ``error``.
         - On success with no active alerts: return ProviderResult(
           source=self.name, ok=True, alerts=[], error=None).
           This is a valid, successful result that means the source was

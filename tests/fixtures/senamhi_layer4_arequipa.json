@@ -1,0 +1,13 @@
+{
+  "features": [
+    {
+      "attributes": {
+        "COLOR_TEXT": "NARANJA",
+        "TITULO": "Alerta hidrológica en cuenca del río Chili",
+        "PELIGRO_NI": "Alto",
+        "RECOMENDAC": "No cruzar el río durante la crecida.",
+        "NOM_CUENCA": "RIO CHILI"
+      }
+    }
+  ]
+}

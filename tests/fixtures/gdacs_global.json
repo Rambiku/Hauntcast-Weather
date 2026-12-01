@@ -1,0 +1,59 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "eventtype": "TC",
+        "eventid": 1001,
+        "alertscore": 1.5,
+        "alertlevel": "Orange",
+        "todate": "2026-11-25T12:00:00",
+        "fromdate": "2026-11-25T00:00:00",
+        "name": "Tropical Cyclone MARCO",
+        "description": "Category 2 tropical cyclone approaching Cuba.",
+        "url": {"report": "https://www.gdacs.org/report.aspx?eventid=1001"}
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-82.5, 22.0]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "eventtype": "EQ",
+        "eventid": 2002,
+        "alertscore": 0.5,
+        "alertlevel": "Green",
+        "todate": "2026-11-24T18:00:00",
+        "fromdate": "2026-11-24T14:30:00",
+        "name": "M5.8 Earthquake near Arequipa",
+        "description": "Moderate earthquake 30 km east of Arequipa.",
+        "url": {"report": "https://www.gdacs.org/report.aspx?eventid=2002"}
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-71.0, -16.4]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "eventtype": "VO",
+        "eventid": 3003,
+        "alertscore": 2.8,
+        "alertlevel": "Red",
+        "todate": "2026-11-25T10:00:00",
+        "fromdate": "2026-11-23T08:00:00",
+        "name": "Eruption Popocatépetl",
+        "description": "Major eruption with ash cloud reaching 8 km altitude.",
+        "url": {"report": "https://www.gdacs.org/report.aspx?eventid=3003"}
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-98.6, 19.0]
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "eventtype": "TC",
+        "eventid": 5001,
+        "alertlevel": "Orange",
+        "fromdate": "2026-11-25T12:00:00.123456Z",
+        "todate": "2026-11-26T00:00:00.000000+00:00",
+        "name": "Tropical Cyclone TEST",
+        "description": "Test cyclone with fractional-second timestamps.",
+        "url": {"report": "https://www.gdacs.org/report.aspx?eventid=5001"}
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-82.5, 22.0]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "eventtype": "FL",
+        "eventid": 5002,
+        "alertlevel": "Green",
+        "fromdate": null,
+        "todate": "2026-11-26T00:00:00Z",
+        "name": "Flood event with missing fromdate",
+        "description": "This event has no fromdate and must be skipped.",
+        "url": {"report": "https://www.gdacs.org/report.aspx?eventid=5002"}
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-82.6, 22.1]
+      }
+    }
+  ]
+}

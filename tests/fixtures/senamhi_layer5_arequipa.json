@@ -1,0 +1,14 @@
+{
+  "features": [
+    {
+      "attributes": {
+        "NIVEL": "Nivel 2",
+        "DESCRIPCIO": "Se esperan lluvias de moderada intensidad.",
+        "RECOMENDAC": "Evitar zonas de inundación.",
+        "NOMBDEP": "AREQUIPA",
+        "NOMBPROV": "AREQUIPA",
+        "NOMBDIST": "AREQUIPA"
+      }
+    }
+  ]
+}
