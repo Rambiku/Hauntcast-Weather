@@ -16,15 +16,16 @@ class CountryRepository(SupabaseRepository):
         Args:
             iso_code: ISO 3166-1 alpha-2 code in uppercase (e.g. "PE").
         """
-        return (
+        response = (
             get_client()
             .table("countries")
             .select("*")
             .eq("iso_code", iso_code)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        return response.data if response is not None else None
 
 
 class LocationRepository(SupabaseRepository):
@@ -42,7 +43,7 @@ class LocationRepository(SupabaseRepository):
             lat: latitude already rounded to 0.05° by round_coords().
             lon: longitude already rounded to 0.05° by round_coords().
         """
-        return (
+        response = (
             get_client()
             .table("locations")
             .select("*, countries(iso_code, name)")
@@ -51,8 +52,9 @@ class LocationRepository(SupabaseRepository):
             .limit(1)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        return response.data if response is not None else None
 
     def upsert_location(
         self,

@@ -16,13 +16,15 @@ class SupabaseRepository:
         return self.table.select(columns).execute().data or []
 
     def get(self, record_id: str) -> dict[str, Any] | None:
-        return (
+        """Return the row with this id, or None if no row matches."""
+        response = (
             self.table.select("*")
             .eq("id", record_id)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        return response.data if response is not None else None
 
     def create(self, values: dict[str, Any]) -> list[dict[str, Any]]:
         return self.table.insert(values).select("*").execute().data or []

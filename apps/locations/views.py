@@ -22,6 +22,75 @@ _country_repo = CountryRepository()
 _location_repo = LocationRepository()
 
 
+def resolve_location(lat: float, lon: float) -> dict:
+    """Resolve a coordinate pair to {lat, lon, country_code, region, city}.
+
+    Shared by ResolveView (M2) and RiskView (M4) so both endpoints agree and
+    so M4 does not duplicate the cache / Supabase / Nominatim logic
+    (Requirement 4.1, 4.2). Order: in-memory cache -> Supabase read
+    (non-critical) -> Nominatim -> Supabase write (non-critical) -> cache.
+
+    Raises:
+        ExternalServiceError: when Nominatim fails. Supabase failures are
+            logged and swallowed; they never prevent a result here.
+    """
+    r_lat, r_lon = round_coords(lat, lon)
+    cache_key = f"resolve:{r_lat}:{r_lon}"
+
+    cached = location_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    try:
+        row = _location_repo.find_by_rounded_coords(r_lat, r_lon)
+    except Exception as exc:  # noqa: BLE001 - Supabase read is non-critical
+        logger.warning("Supabase location read failed (non-critical): %s", exc)
+        row = None
+
+    if row is not None:
+        country_code = (row.get("countries") or {}).get("iso_code", "")
+        result = {
+            "lat": lat,
+            "lon": lon,
+            "country_code": country_code,
+            "region": row.get("region", ""),
+            "city": row.get("name", ""),
+        }
+        location_cache.set(cache_key, result)
+        return result
+
+    geo = reverse_geocode(lat, lon)  # raises ExternalServiceError on failure
+
+    result = {
+        "lat": lat,
+        "lon": lon,
+        "country_code": geo["country_code"],
+        "region": geo["region"],
+        "city": geo["city"],
+    }
+
+    try:
+        country_row = _country_repo.find_by_iso_code(geo["country_code"])
+        if country_row:
+            _location_repo.upsert_location(
+                country_id=country_row["id"],
+                name=geo["city"],
+                region=geo["region"],
+                latitude=r_lat,
+                longitude=r_lon,
+            )
+        else:
+            logger.warning(
+                "Country %s not found in countries table; skipping location upsert.",
+                geo["country_code"],
+            )
+    except Exception as exc:  # noqa: BLE001 - Supabase write is non-critical
+        logger.warning("Supabase location write failed (non-critical): %s", exc)
+
+    location_cache.set(cache_key, result)
+    return result
+
+
 class SupabaseConnectionView(APIView):
     """Test endpoint to verify Supabase connectivity (from M0, unchanged)."""
 
@@ -79,72 +148,14 @@ class ResolveView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # 4. Round to Coordinate_Key
-        r_lat, r_lon = round_coords(lat, lon)
-        cache_key = f"resolve:{r_lat}:{r_lon}"
-
-        # 5. In-memory cache hit
-        cached = location_cache.get(cache_key)
-        if cached is not None:
-            return Response(cached)
-
-        # 6. Supabase lookup (non-critical — failure falls through to Nominatim)
+        # 4. Resolve (cache -> Supabase -> Nominatim)
         try:
-            row = _location_repo.find_by_rounded_coords(r_lat, r_lon)
-        except Exception as exc:
-            logger.warning("Supabase location read failed (non-critical): %s", exc)
-            row = None
-
-        if row is not None:
-            country_code = (row.get("countries") or {}).get("iso_code", "")
-            result = {
-                "lat": lat,
-                "lon": lon,
-                "country_code": country_code,
-                "region": row.get("region", ""),
-                "city": row.get("name", ""),
-            }
-            location_cache.set(cache_key, result)
-            return Response(result)
-
-        # 7. Nominatim call
-        try:
-            geo = reverse_geocode(lat, lon)
+            result = resolve_location(lat, lon)
         except ExternalServiceError as exc:
             return Response(
                 {"error": "Location service unavailable", "detail": exc.detail},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-
-        result = {
-            "lat": lat,
-            "lon": lon,
-            "country_code": geo["country_code"],
-            "region": geo["region"],
-            "city": geo["city"],
-        }
-
-        # 8. Persist to Supabase (non-critical — failures are logged and ignored)
-        try:
-            country_row = _country_repo.find_by_iso_code(geo["country_code"])
-            if country_row:
-                _location_repo.upsert_location(
-                    country_id=country_row["id"],
-                    name=geo["city"],
-                    region=geo["region"],
-                    latitude=r_lat,
-                    longitude=r_lon,
-                )
-            else:
-                logger.warning(
-                    "Country %s not found in countries table; skipping location upsert.",
-                    geo["country_code"],
-                )
-        except Exception as exc:
-            logger.warning("Supabase location write failed (non-critical): %s", exc)
-
-        # 9. Cache and return
-        location_cache.set(cache_key, result)
         return Response(result)
 
 

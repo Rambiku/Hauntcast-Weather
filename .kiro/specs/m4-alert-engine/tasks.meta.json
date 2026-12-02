@@ -1,0 +1,423 @@
+{
+  "pbtResults": {
+    "5.4 Write property test for the overall level": {
+      "status": "passed",
+      "lastRunTimestamp": 1796175438251
+    },
+    "5.5 Write property test for the estimated cap": {
+      "status": "passed",
+      "lastRunTimestamp": 1796175679255
+    },
+    "5.6 Write property tests for deduplication and ordering": {
+      "status": "passed",
+      "lastRunTimestamp": 1796175843042
+    },
+    "5.7 Write property test for the engine never raising": {
+      "status": "passed",
+      "lastRunTimestamp": 1796176943728
+    }
+  },
+  "executionHistory": {
+    "1.1 Extract `resolve_location(lat, lon)` in `apps/locations/views.py`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164652224
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164659331
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796165376188
+      }
+    ],
+    "1.2 Checkpoint - M2 still green before continuing": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164654105
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796165380199
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796165390401
+      }
+    ],
+    "2.1 Add module header, constants, dataclasses, registry and provider selection": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655037
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796165391282
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796167949606
+      }
+    ],
+    "2.2 Add `_safe_fetch` and `fetch_all` with the global deadline": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655117
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796167953518
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168243533
+      }
+    ],
+    "2.3 Add validation, expiry and the estimated-level cap": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655192
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168248177
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168377660
+      }
+    ],
+    "2.4 Add deduplication, ordering and the overall level": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655258
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168381427
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168826613
+      }
+    ],
+    "2.5 Add `compute_alerts` and the response cache": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655336
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168830516
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168914861
+      }
+    ],
+    "2.6 Checkpoint - Engine imports without `httpx`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655387
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168919769
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168923196
+      }
+    ],
+    "3.1 Create `apps/alerts/views.py` and `apps/alerts/urls.py`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655433
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168927394
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169097977
+      }
+    ],
+    "3.2 Register the route in `config/urls.py`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655489
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169104279
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169184439
+      }
+    ],
+    "4. Checkpoint - Project starts and the current suite is green": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655541
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169188352
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169213866
+      }
+    ],
+    "5.1 Create the file with fakes, strategies and provider-selection tests": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655602
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169217563
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169283705
+      }
+    ],
+    "5.2 Write example tests for the engine": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655680
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169287054
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169404857
+      }
+    ],
+    "5.3 Write endpoint tests and the import test": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655724
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169408705
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796171870635
+      }
+    ],
+    "6. Final checkpoint - Full suite green": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655772
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177493950
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177804180
+      }
+    ],
+    "7. Verify against real data without a running server": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655822
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177804806
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796178866522
+      }
+    ],
+    "8. Add a dated entry to `docs/bitacora-kiro.md`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796164655878
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796178912882
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796179719627
+      }
+    ],
+    "1. Refactor M2: extract `resolve_location` without changing behavior": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796165390624
+      }
+    ],
+    "2. Implement `services/alert_engine.py`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796168923452
+      }
+    ],
+    "3. Add the risk endpoint and its route": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796169184696
+      }
+    ],
+    "5. Write `tests/test_m4_alert_engine.py`": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796171870899
+      }
+    ],
+    "5.4 Write property test for the overall level": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796171884321
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796175594303
+      }
+    ],
+    "5.5 Write property test for the estimated cap": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796175594855
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796175691750
+      }
+    ],
+    "5.6 Write property tests for deduplication and ordering": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796175692424
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796176770240
+      }
+    ],
+    "5.7 Write property test for the engine never raising": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796176769817
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796176963727
+      }
+    ],
+    "5.8 Write property tests for validation and expiry": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796176964254
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177199264
+      }
+    ],
+    "5.9 Write property test for `sources_status` coverage": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177198677
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177488189
+      }
+    ],
+    "5.10 Write property test for missing data never giving level 0": [
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177488876
+      },
+      {
+        "executionId": "2f36ab7c-6f2b-4960-94d6-a4554d788594",
+        "chatSessionId": "sess_5e1074cd-b6bd-44f5-885b-29e6a6fd1252",
+        "timestamp": 1796177493266
+      }
+    ]
+  }
+}
