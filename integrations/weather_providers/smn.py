@@ -11,6 +11,8 @@ copied verbatim from an upstream authority is kept in its original language.
 """
 from __future__ import annotations
 
+import gzip
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from math import isfinite, sqrt
@@ -112,6 +114,25 @@ def _nearest_municipality(
             best_dist = dist
             best = mun
     return best, best_dist
+
+
+def _decode_body(response: Any) -> Any:
+    """Decode the SMN body: raw gzip or plain JSON, UTF-8 with Latin-1 fallback.
+
+    SMN serves gzip bytes without a ``Content-Encoding`` header, so httpx does
+    not decompress them.
+    """
+    raw = response.content
+    if not isinstance(raw, (bytes, bytearray)):
+        return response.json()
+    raw = bytes(raw)
+    if raw.startswith(b"\x1f\x8b"):
+        raw = gzip.decompress(raw)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    return json.loads(text)
 
 
 def parse_smn_response(
@@ -237,7 +258,7 @@ class SMNProvider:
 
         response = httpx.get(_NATIONAL_URL, timeout=_TIMEOUT)
         response.raise_for_status()
-        data = response.json()
+        data = _decode_body(response)
         if not isinstance(data, list) or not data:
             raise ValueError(
                 "SMN national response must be a non-empty JSON list of municipalities"

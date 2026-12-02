@@ -46,14 +46,15 @@ class RecommendationRepository(SupabaseRepository):
         client = get_client()
 
         # Step 1: resolve category UUID from slug.
-        cat = (
+        cat_response = (
             client.table("weather_categories")
             .select("id")
             .eq("code", hazard_slug)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        cat = cat_response.data if cat_response is not None else None
         if not cat:
             return None
 
@@ -113,14 +114,15 @@ class RecommendationRepository(SupabaseRepository):
         """
         client = get_client()
 
-        cat = (
+        cat_response = (
             client.table("weather_categories")
             .select("id")
             .eq("code", hazard_slug)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        cat = cat_response.data if cat_response is not None else None
         if not cat:
             return []
 

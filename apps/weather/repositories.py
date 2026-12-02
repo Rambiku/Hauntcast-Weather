@@ -35,15 +35,16 @@ class HazardCategoryRepository(SupabaseRepository):
         Raises:
             SupabaseNotConfiguredError: propagated from get_client().
         """
-        return (
+        response = (
             get_client()
             .table(self.table_name)
             .select("*")
             .eq("code", slug)
             .maybe_single()
             .execute()
-            .data
         )
+        # supabase-py returns None (not a response) when no row matches.
+        return response.data if response is not None else None
 
 
 class WeatherObservationRepository(SupabaseRepository):

@@ -181,3 +181,59 @@ espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.
 - Se añadieron pruebas para respuestas mal formadas, respuestas válidas sin alertas, datos SMN incompletos y mensajes generados. Los proveedores se probaron con fixtures y mocks, sin llamadas HTTP reales.
 
 **Impacto medible:** `pytest tests/test_m3a_providers.py -v` pasa con 56 pruebas y `pytest tests/test_m3b_providers.py -v` con 66. `python manage.py check` y `git diff --check` terminan sin errores. Los conteos se registraron en `.kiro/specs/m3-providers/tasks.md`.
+
+---
+
+## 1 de diciembre de 2026
+
+### Spec `m4-alert-engine`: motor de alertas y endpoint `GET /api/v1/risk`
+
+**Qué hizo Kiro:**
+
+- Creó la spec completa (`requirements.md`, `design.md`, `tasks.md`) y la ejecutó.
+- Refactorizó M2 para reutilizar la resolución de ubicación sin tocar sus tests. `resolve_location` quedó dentro del mismo módulo, porque los tests parchean nombres de `apps.locations.views`.
+- Implementó `services/alert_engine.py` y `apps/alerts/views.py`.
+
+**Decisiones registradas (y por qué):**
+
+- **Nivel general 2 si no hay alertas y falla alguna fuente.** Nunca se muestra 0 sin que todas las fuentes hayan respondido ("Never fake calm").
+- **Open-Meteo y GDACS se consultan siempre.** Son la única fuente de `radiacion_uv` y de `ciclon_tropical`, ambos peligros MVP. Esto se aparta de la tabla del README.
+- **Sin persistencia en Supabase.** `weather_alerts` no puede guardar una `HazardAlert` completa (`kind`, `official_recommendation`, `source_url`, `area_name`) y el esquema es de M1.
+- **Caché de respuesta de 600 s, o 60 s si algo falló.** Así una caída no queda fija.
+- **Plazo global de 15 s**, con hilos y `shutdown(wait=False)`.
+- **El nivel de una alerta mal formada nunca cuenta como calma.**
+
+**Dónde se encontraron los fallos:**
+
+1. **La revisión del diseño, antes de implementar,** detectó fallos que habrían roto la regla "el motor nunca lanza":
+   - `ends_at` sin zona horaria: comparar naive con aware lanza `TypeError`.
+   - `hazard` no hashable (una lista) en `in VALID_HAZARD_SLUGS`.
+   - `deadline_seconds=GLOBAL_DEADLINE_SECONDS` como argumento por defecto: se evalúa al definir la función y no se puede parchear en tests.
+   - Desempate de duplicados y orden que dependían del orden de llegada.
+   - Falsa calma con cero proveedores consultados, o con solo alertas de nivel 0 y una fuente caída.
+   - `location.lat/lon` tomados de la caché de M2 en vez de la petición.
+
+   Todo se corrigió en requisitos y diseño antes de escribir código.
+2. **Las propiedades de Hypothesis** (7 propiedades, 100 ejemplos cada una, con proveedores adversariales) **no encontraron ningún bug en el motor.** Su valor fue confirmar que las correcciones del diseño funcionan.
+3. **La verificación con datos reales sí encontró dos bugs** que los tests con fixtures no podían ver:
+   - `smn.py` fallaba en producción porque el SMN responde con gzip crudo (`content-type: application/octet-stream`, sin `Content-Encoding`, bytes `1f 8b`) y se leía como texto. Se corrigió con una función que descomprime y decodifica UTF-8 con respaldo Latin-1.
+   - `supabase-py 2.34.1` devuelve `None` (no un objeto con `.data`) en `maybe_single().execute()` cuando no hay fila. Eso hacía lanzar `AttributeError` a seis métodos de repositorio (dos de M2, tres de M1 y `SupabaseRepository.get`). Se corrigieron con tests de regresión.
+
+   Ambos se corrigieron dentro de esta spec y quedan anotados para que el equipo los revise en el PR, porque tocan archivos de M1 y M3.
+4. **Aprendizaje de aislamiento de tests:** `tests/test_m0_foundations.py` borra `core.supabase_client` de `sys.modules` y lo reimporta. Eso crea una clase `SupabaseNotConfiguredError` distinta: los módulos importados antes conservan la antigua y `core.exceptions` deja de capturarla. Por eso los tests nuevos importan los repositorios dentro de cada test.
+
+**Resultado de la verificación real** (sin servidor, con `APIClient`):
+
+- Miami: 2,3 s, con NWS, Open-Meteo, USGS y GDACS en OK y nivel 0.
+- Ciudad de México y Guadalajara: SMN en OK tras el arreglo. La primera llamada tarda de 5 a 7 s por la descarga del SMN; la segunda, 0,00 s desde caché.
+- Madrid: 4,4 s, nivel 3 por niebla estimada.
+- **SENAMHI da timeout desde esta máquina en sus cuatro capas** (más de 10 s cada una). El motor lo reporta como `senamhi=FALLO(timeout)` en `sources_status` y no finge calma. La primera llamada de Arequipa tarda unos 22 s (plazo global de 15 s más la resolución de ubicación). Es el riesgo que ya advertía el README y queda pendiente de probar desde la nube (punto abierto de M0: despliegue de prueba).
+
+**Números:** 470 tests en toda la suite (359 antes de M4). `python manage.py check` pasa sin problemas. Las propiedades pesan: la suite pasó de unos 17 s a unos 50 s.
+
+**Pendientes:**
+
+- Probar SENAMHI desde el despliegue.
+- Decidir si baja el plazo global.
+- Los números de emergencia y las recomendaciones solo existen para PE, US y MX; para otros países, como España, las listas vienen vacías.
+- El historial de alertas en Supabase requiere ampliar el esquema.
