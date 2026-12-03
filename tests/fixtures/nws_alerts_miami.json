@@ -20,7 +20,9 @@
         "category": "Met",
         "urgency": "Immediate",
         "certainty": "Observed",
-        "senderName": "NWS Miami FL"
+        "senderName": "NWS Miami FL",
+        "sent": "2026-11-25T11:45:00-05:00",
+        "ends": "2026-11-26T03:00:00Z"
       }
     },
     {
@@ -42,7 +44,8 @@
         "category": "Met",
         "urgency": "Immediate",
         "certainty": "Likely",
-        "senderName": "NWS Miami FL"
+        "senderName": "NWS Miami FL",
+        "sent": "2026-11-25T11:45:00-05:00"
       }
     },
     {
@@ -64,7 +67,8 @@
         "category": "Met",
         "urgency": "Urgent",
         "certainty": "Likely",
-        "senderName": "NWS Miami FL"
+        "senderName": "NWS Miami FL",
+        "sent": "2026-11-25T11:45:00-05:00"
       }
     },
     {
@@ -86,7 +90,8 @@
         "category": "Met",
         "urgency": "Expected",
         "certainty": "Possible",
-        "senderName": "NWS Miami FL"
+        "senderName": "NWS Miami FL",
+        "sent": "2026-11-25T11:45:00-05:00"
       }
     }
   ]

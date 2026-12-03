@@ -1,0 +1,27 @@
+.scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.emoji {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.caption {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* Phase 2 attaches animations to `.motionSafe`; this guard keeps them off
+   for users who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .motionSafe,
+  .motionSafe * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

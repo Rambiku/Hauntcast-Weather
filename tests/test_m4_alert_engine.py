@@ -21,7 +21,7 @@ import pytest
 from hypothesis import assume, given, settings, strategies as st
 
 from apps.weather.constants import VALID_HAZARD_SLUGS
-from integrations.weather_providers.base import HazardAlert, ProviderResult
+from integrations.weather_providers.base import CurrentWeather, HazardAlert, ProviderResult
 from services import alert_engine as engine
 from services.alert_engine import (
     GLOBAL_DEADLINE_SECONDS,
@@ -139,8 +139,15 @@ _SOURCES = ["senamhi", "nws", "smn", "open_meteo", "usgs", "gdacs"]
 _SMALL_IDS = ["a", "b", "c"]
 _HAZARDS = sorted(VALID_HAZARD_SLUGS)
 _OPT_TEXT = st.one_of(st.none(), st.sampled_from(["x", "y", "zone"]))
-_STARTS = st.sampled_from(
-    ["2026-11-28T00:00:00Z", "2026-11-29T00:00:00Z", "2026-11-30T12:00:00Z"]
+_STARTS = st.one_of(
+    st.none(),
+    st.sampled_from(
+        ["2026-11-28T00:00:00Z", "2026-11-29T00:00:00Z", "2026-11-30T12:00:00Z"]
+    ),
+)
+_PROBABILITY = st.one_of(
+    st.none(),
+    st.floats(min_value=0, max_value=100, allow_nan=False, allow_infinity=False),
 )
 
 
@@ -166,6 +173,7 @@ def valid_alert_strategy(small_id_space: bool = False) -> st.SearchStrategy[Haza
         starts_at=_STARTS,
         ends_at=st.none(),
         source_url=_OPT_TEXT,
+        probability_percent=_PROBABILITY,
     )
 
 
@@ -207,6 +215,7 @@ def malformed_alert_strategy() -> st.SearchStrategy[Any]:
         st.integers(),
     )
     non_str = st.one_of(st.none(), st.integers(), st.lists(st.integers(), max_size=2))
+    non_str_not_none = st.one_of(st.integers(), st.lists(st.integers(), max_size=2))
     return st.one_of(
         not_an_alert,
         _valid_alert_with(hazard=bad_hazard),
@@ -214,7 +223,7 @@ def malformed_alert_strategy() -> st.SearchStrategy[Any]:
         _valid_alert_with(kind=bad_kind),
         _valid_alert_with(id=non_str),
         _valid_alert_with(source=non_str),
-        _valid_alert_with(starts_at=non_str),
+        _valid_alert_with(starts_at=non_str_not_none),
     )
 
 
@@ -567,10 +576,29 @@ class TestResponseCache:
     def test_miss_returns_none(self) -> None:
         assert engine.get_cached_response(10.0, 10.0) is None
 
-    def test_same_cell_shares_entry(self) -> None:
+    def test_practically_same_point_shares_entry(self) -> None:
         payload = {"overall_level": 2}
-        engine.set_cached_response(-12.041, -77.031, payload, degraded=False)
-        assert engine.get_cached_response(-12.049, -77.029) == payload
+        engine.set_cached_response(-12.04100, -77.03100, payload, degraded=False)
+        assert engine.get_cached_response(-12.041004, -77.030996) == payload
+
+    def test_points_003_degrees_apart_do_not_share_entry(self) -> None:
+        engine.set_cached_response(-12.04, -77.03, {"overall_level": 2}, degraded=False)
+        assert engine.get_cached_response(-12.07, -77.03) is None
+        assert engine.get_cached_response(-12.04, -77.06) is None
+
+    def test_cache_key_uses_four_decimals(self) -> None:
+        assert engine._response_cache_key(-12.04, -77.03) == "risk:-12.0400:-77.0300"
+        assert engine._response_cache_key(-12.0400, -77.03004) == engine._response_cache_key(
+            -12.04, -77.03
+        )
+        assert engine._response_cache_key(-12.04, -77.0301) != engine._response_cache_key(
+            -12.04, -77.03
+        )
+
+    def test_refresh_bypasses_cache_read(self) -> None:
+        engine.set_cached_response(1.0, 1.0, {"v": 1}, degraded=False)
+        assert engine.get_cached_response(1.0, 1.0, refresh=True) is None
+        assert engine.get_cached_response(1.0, 1.0) == {"v": 1}
 
     def test_ttl_ok_is_600_and_degraded_is_60(self, monkeypatch: pytest.MonkeyPatch) -> None:
         clock = {"t": 1000.0}
@@ -692,10 +720,13 @@ _VIEWS = "apps.alerts.views"
 _ALERT_FIELDS = {
     "id", "hazard", "level", "kind", "source", "title", "description",
     "official_recommendation", "area_name", "starts_at", "ends_at", "source_url",
+    "issued_at", "issued_precision", "peak_starts_at", "peak_ends_at",
+    "probability_percent", "probability_basis", "intensity", "scope",
+    "resolution_km", "distance_km",
 }
 _RESPONSE_KEYS = {
     "location", "overall_level", "updated_at", "sources_status",
-    "alerts", "recommendations", "emergency_numbers",
+    "current_weather", "alerts", "recommendations", "emergency_numbers",
 }
 _REAL_COMPUTE_ALERTS = engine.compute_alerts
 _LOCATION = {"lat": 40.0, "lon": -3.0, "country_code": "ES", "region": "Madrid", "city": "Madrid"}
@@ -715,6 +746,7 @@ def _risk_env(
     emergency: Any = None,
     compute: Any = None,
     get_cached: Any = None,
+    current_weather: Any = None,
 ):
     """Patch everything RiskView touches and yield a namespace of the mocks.
 
@@ -750,6 +782,15 @@ def _risk_env(
             )
         ns.get_cached = stack.enter_context(
             patch(f"{_VIEWS}.alert_engine.get_cached_response", return_value=get_cached)
+        )
+        ns.weather = stack.enter_context(
+            patch(f"{_VIEWS}.alert_engine.get_current_weather")
+        )
+        _configure(
+            ns.weather,
+            current_weather
+            if current_weather is not None
+            else CurrentWeather(status="ok", source="open_meteo", temperature_c=21.5),
         )
         ns.set_cached = stack.enter_context(
             patch(f"{_VIEWS}.alert_engine.set_cached_response")
@@ -1006,6 +1047,9 @@ class TestEngineImportIsolation:
 # ---------------------------------------------------------------------------
 
 
+_NOW = datetime(2026, 11, 29, 6, 0, 0, tzinfo=timezone.utc)
+
+
 # Feature: m4-alert-engine, Property 1: Overall level reflects the final alert set, never fakes calm
 @settings(max_examples=100, deadline=None)
 @given(
@@ -1163,8 +1207,9 @@ def test_property_pipeline_permutation_invariant(data: st.DataObject, x: list[Ha
 @settings(max_examples=100, deadline=None)
 @given(x=_dedupe_input_strategy())
 def test_property_sort_order_contract(x: list[HazardAlert]) -> None:
-    """**Validates: Requirements 11.6**"""
-    out = engine.sort_alerts(x)
+    """**Validates: Requirements 11.6** (updated for the M5b priority rule)."""
+    now = _NOW
+    out = engine.sort_alerts(x, now)
     assert _keys(out) == _keys(x)
     for prev, cur in zip(out, out[1:]):
         assert prev.level >= cur.level
@@ -1173,7 +1218,13 @@ def test_property_sort_order_contract(x: list[HazardAlert]) -> None:
             cur_rank = 0 if cur.kind == "official" else 1
             assert prev_rank <= cur_rank
             if prev_rank == cur_rank:
-                assert prev.starts_at <= cur.starts_at
+                p_prev = prev.probability_percent
+                p_cur = cur.probability_percent
+                if p_prev is None:
+                    assert p_cur is None   # unknown never before known
+                elif p_cur is not None:
+                    assert p_prev >= p_cur
+        assert engine._priority_key(prev, now) <= engine._priority_key(cur, now)
 
 
 # Feature: m4-alert-engine, Property 3: Dedupe is idempotent and independent of input order
@@ -1311,7 +1362,7 @@ def test_property_engine_never_raises(
         assert isinstance(a.hazard, str) and a.hazard in VALID_HAZARD_SLUGS
         assert a.kind in ("official", "estimated")
         assert isinstance(a.id, str) and isinstance(a.source, str)
-        assert isinstance(a.starts_at, str)
+        assert a.starts_at is None or isinstance(a.starts_at, str)
         if a.kind == "estimated":
             assert a.level <= 3
 
@@ -1356,7 +1407,7 @@ def _expected_valid(item: Any) -> bool:
         and item.kind in ("official", "estimated")
         and isinstance(item.id, str)
         and isinstance(item.source, str)
-        and isinstance(item.starts_at, str)
+        and (item.starts_at is None or isinstance(item.starts_at, str))
     )
 
 
@@ -1614,3 +1665,341 @@ def test_property_7_missing_data_never_gives_level_zero(providers: list[FakeProv
         assert consulted
         assert all(s.ok for s in res.sources_status)
         assert no_risk
+
+
+# ---------------------------------------------------------------------------
+# 11. M5b: priority order, refresh, current weather, new response fields
+# ---------------------------------------------------------------------------
+
+_T0 = datetime(2026, 11, 29, 6, 0, 0, tzinfo=timezone.utc)
+
+
+def _iso(delta_hours: float) -> str:
+    return (_T0 + timedelta(hours=delta_hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _ids(alerts: list[HazardAlert]) -> list[str]:
+    return [a.id for a in alerts]
+
+
+class TestPriorityOrder:
+    def test_level_beats_everything(self) -> None:
+        low = make_alert(id="low", level=2, kind="official", probability_percent=99.0,
+                         starts_at=_iso(-1))
+        high = make_alert(id="high", level=3, kind="estimated", starts_at=None)
+        assert _ids(engine.sort_alerts([low, high], _T0)) == ["high", "low"]
+
+    def test_official_before_estimated_at_same_level(self) -> None:
+        est = make_alert(id="est", level=2, kind="estimated", probability_percent=90.0)
+        off = make_alert(id="off", level=2, kind="official")
+        assert _ids(engine.sort_alerts([est, off], _T0)) == ["off", "est"]
+
+    def test_known_probability_before_unknown_and_higher_first(self) -> None:
+        unknown = make_alert(id="unk", level=2, kind="estimated", starts_at=_iso(-1))
+        p20 = make_alert(id="p20", level=2, kind="estimated", probability_percent=20.0,
+                         starts_at=_iso(5))
+        p80 = make_alert(id="p80", level=2, kind="estimated", probability_percent=80.0,
+                         starts_at=_iso(9))
+        zero = make_alert(id="p0", level=2, kind="estimated", probability_percent=0.0,
+                          starts_at=_iso(9))
+        out = engine.sort_alerts([unknown, p20, zero, p80], _T0)
+        assert _ids(out) == ["p80", "p20", "p0", "unk"]
+
+    def test_invalid_probability_counts_as_unknown(self) -> None:
+        bad = make_alert(id="bad", level=2, kind="estimated", probability_percent=float("nan"))
+        big = make_alert(id="big", level=2, kind="estimated", probability_percent=250.0)
+        ok = make_alert(id="ok", level=2, kind="estimated", probability_percent=1.0)
+        assert _ids(engine.sort_alerts([bad, big, ok], _T0))[0] == "ok"
+
+    def test_proximity_active_then_soonest_then_unknown_last(self) -> None:
+        active = make_alert(id="active", starts_at=_iso(-2), ends_at=_iso(3))
+        active_open = make_alert(id="active_open", starts_at=_iso(-5), ends_at=None)
+        soon = make_alert(id="soon", starts_at=_iso(1))
+        later = make_alert(id="later", starts_at=_iso(10))
+        unknown = make_alert(id="unknown", starts_at=None)
+        ended = make_alert(id="ended", starts_at=_iso(-9), ends_at=_iso(-8))
+        out = engine.sort_alerts([unknown, later, ended, soon, active_open, active], _T0)
+        ids = _ids(out)
+        assert set(ids[:2]) == {"active", "active_open"}
+        assert ids[2:4] == ["soon", "later"]
+        assert set(ids[4:]) == {"unknown", "ended"}
+
+    def test_none_starts_at_is_accepted_and_sorted_last_among_ties(self) -> None:
+        a = make_alert(id="a", starts_at=None)
+        b = make_alert(id="b", starts_at=_iso(2))
+        out = engine.sort_alerts([a, b], _T0)
+        assert _ids(out) == ["b", "a"]
+        valid, status = engine.validate_alerts([a, b], "fake")
+        assert status is None and len(valid) == 2
+
+    def test_non_none_non_str_starts_at_is_still_malformed(self) -> None:
+        assert engine._is_malformed(make_alert(starts_at=123)) is True
+        assert engine._is_malformed(make_alert(starts_at=None)) is False
+
+    def test_tie_breakers_are_deterministic(self) -> None:
+        x = make_alert(id="b", source="nws", starts_at=_iso(2))
+        y = make_alert(id="a", source="nws", starts_at=_iso(2))
+        z = make_alert(id="a", source="gdacs", starts_at=_iso(2))
+        assert _ids(engine.sort_alerts([x, y, z], _T0)) == ["a", "a", "b"]
+        assert engine.sort_alerts([x, y, z], _T0) == engine.sort_alerts([z, y, x], _T0)
+
+    def test_compute_alerts_sorts_with_now_and_keeps_overall_level_as_max(self) -> None:
+        a = make_alert(id="a", level=1, kind="official", starts_at=None)
+        b = make_alert(id="b", level=3, kind="estimated", probability_percent=5.0,
+                       starts_at=_iso(1))
+        c_ = make_alert(id="c", level=3, kind="official", starts_at=None)
+        fake = FakeProvider(name="fake", fetch_result=result("fake", [a, b, c_]))
+        res = compute_alerts("ES", 0.0, 0.0, providers={"fake": fake}, now=_T0)
+        assert _ids(res.alerts) == ["c", "b", "a"]
+        assert res.overall_level == 3   # probability never changes the level
+
+
+class RefreshProvider:
+    """Provider whose fetch_alerts accepts ``refresh`` and records it."""
+
+    def __init__(self, name: str = "refreshing") -> None:
+        self.name = name
+        self.calls: list[bool] = []
+
+    def covers(self, country_code: str) -> bool:
+        return True
+
+    def fetch_alerts(self, lat: float, lon: float, refresh: bool = False) -> ProviderResult:
+        self.calls.append(refresh)
+        return result(self.name)
+
+
+class KwargsProvider:
+    def __init__(self) -> None:
+        self.name = "kw"
+        self.kwargs: list[dict] = []
+
+    def covers(self, country_code: str) -> bool:
+        return True
+
+    def fetch_alerts(self, lat: float, lon: float, **kwargs: Any) -> ProviderResult:
+        self.kwargs.append(kwargs)
+        return result(self.name)
+
+
+class TestRefreshPropagation:
+    def test_refresh_true_reaches_providers_that_accept_it(self) -> None:
+        prov = RefreshProvider()
+        compute_alerts("ES", 0.0, 0.0, providers={"refreshing": prov}, refresh=True)
+        assert prov.calls == [True]
+
+    def test_default_does_not_pass_refresh(self) -> None:
+        prov = KwargsProvider()
+        compute_alerts("ES", 0.0, 0.0, providers={"kw": prov})
+        assert prov.kwargs == [{}]
+
+    def test_refresh_true_with_var_keyword_signature(self) -> None:
+        prov = KwargsProvider()
+        compute_alerts("ES", 0.0, 0.0, providers={"kw": prov}, refresh=True)
+        assert prov.kwargs == [{"refresh": True}]
+
+    def test_provider_without_refresh_parameter_is_called_plainly(self) -> None:
+        fake = FakeProvider(name="old", fetch_result=result("old"))
+        res = compute_alerts("ES", 0.0, 0.0, providers={"old": fake}, refresh=True)
+        assert fake.fetch_calls == 1
+        assert res.sources_status[0].ok is True
+
+    def test_accepts_refresh_helper(self) -> None:
+        assert engine._accepts_refresh(RefreshProvider().fetch_alerts) is True
+        assert engine._accepts_refresh(FakeProvider(name="x").fetch_alerts) is False
+        assert engine._accepts_refresh(42) is False
+
+
+class WeatherProvider:
+    def __init__(self, name: str, reply: Any) -> None:
+        self.name = name
+        self.reply = reply
+        self.calls: list[tuple] = []
+
+    def covers(self, country_code: str) -> bool:
+        return True
+
+    def fetch_alerts(self, lat: float, lon: float) -> ProviderResult:
+        return result(self.name)
+
+    def fetch_current_weather(self, lat: float, lon: float, refresh: bool = False) -> Any:
+        self.calls.append((lat, lon, refresh))
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return self.reply
+
+
+class TestGetCurrentWeather:
+    OK = CurrentWeather(status="ok", source="b", temperature_c=18.0)
+
+    def test_first_ok_provider_wins(self) -> None:
+        a = WeatherProvider("a", CurrentWeather(status="unavailable", source="a", error="down"))
+        b = WeatherProvider("b", self.OK)
+        c_ = WeatherProvider("c", CurrentWeather(status="ok", source="c", temperature_c=1.0))
+        out = engine.get_current_weather(1.0, 2.0, providers={"a": a, "b": b, "c": c_})
+        assert out is self.OK
+        assert c_.calls == []
+
+    def test_exception_and_bad_type_fall_back(self) -> None:
+        a = WeatherProvider("a", RuntimeError("boom"))
+        b = WeatherProvider("b", {"not": "a CurrentWeather"})
+        c_ = WeatherProvider("c", self.OK)
+        out = engine.get_current_weather(1.0, 2.0, providers={"a": a, "b": b, "c": c_})
+        assert out is self.OK
+
+    def test_all_failing_gives_unavailable_with_error_and_never_raises(self) -> None:
+        a = WeatherProvider("a", RuntimeError("boom"))
+        b = WeatherProvider("b", CurrentWeather(status="unavailable", source="b", error="no temp"))
+        out = engine.get_current_weather(1.0, 2.0, providers={"a": a, "b": b})
+        assert out.status == "unavailable"
+        assert out.temperature_c is None
+        assert "boom" in out.error and "no temp" in out.error
+
+    def test_no_provider_with_weather_support(self) -> None:
+        out = engine.get_current_weather(
+            1.0, 2.0, providers={"x": FakeProvider(name="x", fetch_result=result("x"))}
+        )
+        assert out.status == "unavailable" and out.error
+
+    def test_registry_failure_never_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def boom(providers: Any = None) -> Any:
+            raise RuntimeError("registry down")
+
+        monkeypatch.setattr(engine, "get_registry", boom)
+        out = engine.get_current_weather(1.0, 2.0)
+        assert out.status == "unavailable"
+
+    def test_refresh_is_passed_only_when_requested(self) -> None:
+        a = WeatherProvider("a", self.OK)
+        engine.get_current_weather(1.0, 2.0, providers={"a": a})
+        engine.get_current_weather(1.0, 2.0, providers={"a": a}, refresh=True)
+        assert [call[2] for call in a.calls] == [False, True]
+
+    def test_weather_failure_never_lowers_overall_level(self) -> None:
+        high = make_alert(id="h", level=3, kind="official")
+        fake = FakeProvider(name="fake", fetch_result=result("fake", [high]))
+        res = compute_alerts("ES", 0.0, 0.0, providers={"fake": fake})
+        weather = engine.get_current_weather(0.0, 0.0, providers={"fake": fake})
+        assert weather.status == "unavailable"
+        assert res.overall_level == 3
+
+
+class TestRiskViewM5b:
+    def test_response_has_current_weather_and_new_alert_fields(self) -> None:
+        est = make_alert(
+            id="e1", hazard="lluvia_intensa", level=2, kind="estimated", source="open_meteo",
+            starts_at=None, probability_percent=40.0, probability_basis="precipitation",
+            intensity="high", scope="area", resolution_km=11.0,
+            peak_starts_at="2026-11-29T05:00:00Z", peak_ends_at="2026-11-29T06:00:00Z",
+        )
+        fakes = coverage_fakes(
+            open_meteo=FakeProvider(name="open_meteo", fetch_result=result("open_meteo", [est]))
+        )
+        with _risk_env(fakes) as env:
+            body = _get().json()
+        assert body["current_weather"]["status"] == "ok"
+        assert body["current_weather"]["temperature_c"] == 21.5
+        alert = body["alerts"][0]
+        assert alert["starts_at"] is None
+        assert alert["probability_percent"] == 40.0
+        assert alert["probability_basis"] == "precipitation"
+        assert alert["intensity"] == "high" and alert["scope"] == "area"
+        assert alert["resolution_km"] == 11.0 and alert["distance_km"] is None
+        assert alert["issued_at"] is None and alert["issued_precision"] is None
+        assert alert["peak_starts_at"] == "2026-11-29T05:00:00Z"
+        env.weather.assert_called_once()
+
+    def test_unavailable_weather_is_explicit_and_keeps_level(self) -> None:
+        unavailable = CurrentWeather(status="unavailable", source="open_meteo", error="down")
+        with _risk_env(_risk_fakes_with_alerts(), current_weather=unavailable):
+            body = _get().json()
+        assert body["current_weather"]["status"] == "unavailable"
+        assert body["current_weather"]["error"] == "down"
+        assert body["current_weather"]["temperature_c"] is None
+        assert body["overall_level"] == 3
+
+    @pytest.mark.parametrize("value, expected", [("true", True), ("TRUE", True),
+                                                 ("false", False), ("False", False)])
+    def test_refresh_param_is_parsed(self, value: str, expected: bool) -> None:
+        with _risk_env() as env:
+            resp = _get({"lat": "40", "lon": "-3", "refresh": value})
+        assert resp.status_code == 200
+        assert env.get_cached.call_args.kwargs["refresh"] is expected
+        assert env.compute.call_args.kwargs["refresh"] is expected
+
+    def test_refresh_absent_defaults_to_false(self) -> None:
+        with _risk_env() as env:
+            _get()
+        assert env.get_cached.call_args.kwargs["refresh"] is False
+        assert env.compute.call_args.kwargs["refresh"] is False
+
+    @pytest.mark.parametrize("value", ["1", "yes", "", "maybe", "tru"])
+    def test_invalid_refresh_gives_400(self, value: str) -> None:
+        with _risk_env() as env:
+            resp = _get({"lat": "40", "lon": "-3", "refresh": value})
+        assert resp.status_code == 400
+        assert "refresh" in resp.json()["error"]
+        env.resolve.assert_not_called()
+
+    def test_refresh_still_stores_the_new_response(self) -> None:
+        with _risk_env() as env:
+            _get({"lat": "40", "lon": "-3", "refresh": "true"})
+        env.set_cached.assert_called_once()
+
+    def test_updated_at_is_response_time(self) -> None:
+        est = make_alert(id="e", kind="estimated", source="open_meteo", starts_at=_iso(5))
+        fakes = coverage_fakes(
+            open_meteo=FakeProvider(name="open_meteo", fetch_result=result("open_meteo", [est]))
+        )
+        with _risk_env(fakes):
+            body = _get().json()
+        assert body["updated_at"] != body["alerts"][0]["starts_at"]
+        assert body["updated_at"][:4] == str(datetime.now(timezone.utc).year)
+
+
+# ---------------------------------------------------------------------------
+# 12. M5b property tests
+# ---------------------------------------------------------------------------
+
+# Feature: m5b-weather-home, Property: sorting is deterministic and idempotent
+@settings(max_examples=150, deadline=None)
+@given(data=st.data(), x=_dedupe_input_strategy())
+def test_property_sort_deterministic_idempotent_permutation_invariant(
+    data: st.DataObject, x: list[HazardAlert]
+) -> None:
+    y = data.draw(st.permutations(x))
+    once = engine.sort_alerts(x, _NOW)
+    assert engine.sort_alerts(y, _NOW) == once
+    assert engine.sort_alerts(once, _NOW) == once
+    assert sorted(map(engine._total_key, once)) == sorted(map(engine._total_key, x))
+
+
+# Feature: m5b-weather-home, Property: hazards.md invariants hold end to end
+@settings(max_examples=100, deadline=None)
+@given(alerts=st.lists(valid_alert_strategy(), max_size=10), ok=st.booleans())
+def test_property_pipeline_invariants_with_new_fields(
+    alerts: list[HazardAlert], ok: bool
+) -> None:
+    fake = FakeProvider(
+        name="fake",
+        fetch_result=ProviderResult(
+            source="fake", ok=ok, alerts=list(alerts), error=None if ok else "err"
+        ),
+    )
+    res = compute_alerts("ES", 0.0, 0.0, providers={"fake": fake}, now=_NOW)
+    levels = [a.level for a in res.alerts]
+    assert all(type(lv) is int and 0 <= lv <= 4 for lv in levels)
+    for a in res.alerts:
+        if a.kind == "estimated":
+            assert a.level <= 3
+    top = max(levels, default=0)
+    if top > 0:
+        assert res.overall_level == top             # max of active alerts
+    elif not ok:
+        assert res.overall_level >= 2               # missing data never lowers risk
+    else:
+        assert res.overall_level == 0
+    assert levels == sorted(levels, reverse=True)   # level is the first sort criterion
+    again = engine.sort_alerts(res.alerts, _NOW)
+    assert again == res.alerts                      # idempotent
+    assert engine.dedupe(engine.dedupe(res.alerts)) == engine.dedupe(res.alerts)

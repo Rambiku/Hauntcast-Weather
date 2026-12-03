@@ -1,0 +1,81 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.back {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.title {
+  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+}
+
+/* The heading above already names the hazard; avoid repeating it. */
+.header figcaption {
+  display: none;
+}
+
+.muted {
+  margin: 0.375rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.description {
+  margin: 0;
+}
+
+.official {
+  padding: 0.875rem 1rem;
+  border-left: 5px solid #1d4ed8;
+  border-radius: 0.5rem;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.official h3,
+.official p {
+  margin: 0 0 0.25rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.facts dt {
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep standalone links at least 24px tall (WCAG 2.5.8 target size). */
+.facts dd a {
+  display: inline-block;
+  min-height: 24px;
+  padding: 0.125rem 0;
+}
+
+.phase h3 {
+  margin: 1rem 0 0.25rem;
+}
+
+.phase ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}

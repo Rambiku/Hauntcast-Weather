@@ -1,0 +1,85 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #1b1410;
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+
+.far {
+  top: 0;
+  height: var(--tile-h);
+}
+
+/* Foreground strip: the bottom of the picture, anchored to the viewport bottom. */
+.near {
+  bottom: 0;
+  height: var(--near-h);
+}
+
+.near .track {
+  position: absolute;
+  bottom: 0;
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.track img {
+  display: block;
+  flex: none;
+  width: var(--tile-w);
+  height: var(--tile-h);
+  max-width: none;
+}
+
+.flipped {
+  transform: scaleX(-1);
+}
+
+/* Moves left, one mirrored pair per loop. */
+.far .track {
+  animation: scroll-left var(--far-dur) linear infinite;
+}
+
+.near .track {
+  animation: scroll-left var(--near-dur) linear infinite;
+}
+
+.root[data-paused='true'] .track {
+  animation-play-state: paused;
+}
+
+/* Dark warm shade: keeps text readable whatever part of the picture is behind it. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(27 20 16 / 0.72), rgb(27 20 16 / 0.86));
+}
+
+@keyframes scroll-left {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    animation: none !important;
+  }
+}

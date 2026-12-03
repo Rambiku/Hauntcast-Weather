@@ -34,14 +34,17 @@ class LocationRepository(SupabaseRepository):
     def find_by_rounded_coords(
         self, lat: float, lon: float
     ) -> dict[str, Any] | None:
-        """Return the locations row matching exactly lat and lon (already rounded).
+        """Return the locations row whose stored coordinates equal lat and lon.
+
+        The caller passes the centre of its place cell (PLACE_CELL_DEG, see
+        apps/locations/cache.py), which is also what ``upsert_location`` stores.
 
         Joins countries to include iso_code and name without a second query.
         Returns None if no row matches.
 
         Args:
-            lat: latitude already rounded to 0.05° by round_coords().
-            lon: longitude already rounded to 0.05° by round_coords().
+            lat: latitude of the place-cell centre, from round_coords().
+            lon: longitude of the place-cell centre, from round_coords().
         """
         response = (
             get_client()
@@ -73,8 +76,8 @@ class LocationRepository(SupabaseRepository):
             country_id: UUID from the countries table (obtained via find_by_iso_code).
             name:       city name from Nominatim (address.city / town / village).
             region:     region name from Nominatim (address.state / region / county).
-            latitude:   already rounded to 0.05°.
-            longitude:  already rounded to 0.05°.
+            latitude:   place-cell centre latitude/longitude (PLACE_CELL_DEG).
+            longitude:  place-cell centre latitude/longitude (PLACE_CELL_DEG).
         """
         result = (
             get_client()

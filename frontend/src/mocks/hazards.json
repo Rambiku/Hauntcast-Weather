@@ -1,0 +1,27 @@
+{
+  "hazards": [
+    { "slug": "lluvia_intensa", "name_en": "Heavy rain", "group": "water", "mvp": true },
+    { "slug": "huayco", "name_en": "Debris flows", "group": "water", "mvp": true },
+    { "slug": "inundacion", "name_en": "Floods", "group": "water", "mvp": true },
+    { "slug": "tormenta_electrica", "name_en": "Thunderstorms", "group": "water", "mvp": true },
+    { "slug": "granizo", "name_en": "Hail", "group": "water", "mvp": false },
+    { "slug": "deslizamiento", "name_en": "Landslides", "group": "water", "mvp": false },
+    { "slug": "helada", "name_en": "Frost", "group": "cold_heat", "mvp": true },
+    { "slug": "ola_calor", "name_en": "Heat wave", "group": "cold_heat", "mvp": true },
+    { "slug": "radiacion_uv", "name_en": "Extreme UV radiation", "group": "cold_heat", "mvp": true },
+    { "slug": "nevada", "name_en": "Snow and blizzards", "group": "cold_heat", "mvp": false },
+    { "slug": "friaje", "name_en": "Cold surge (Amazon)", "group": "cold_heat", "mvp": false },
+    { "slug": "viento_fuerte", "name_en": "Strong winds", "group": "wind_sea", "mvp": true },
+    { "slug": "ciclon_tropical", "name_en": "Tropical cyclone", "group": "wind_sea", "mvp": true },
+    { "slug": "tornado", "name_en": "Tornado", "group": "wind_sea", "mvp": true },
+    { "slug": "oleaje", "name_en": "Abnormal waves", "group": "wind_sea", "mvp": false },
+    { "slug": "tsunami", "name_en": "Tsunami", "group": "wind_sea", "mvp": false },
+    { "slug": "sismo", "name_en": "Earthquake", "group": "earth_fire_air", "mvp": true },
+    { "slug": "incendio_forestal", "name_en": "Wildfire", "group": "earth_fire_air", "mvp": false },
+    { "slug": "volcan", "name_en": "Volcanic activity", "group": "earth_fire_air", "mvp": false },
+    { "slug": "niebla", "name_en": "Dense fog", "group": "earth_fire_air", "mvp": false },
+    { "slug": "polvo", "name_en": "Dust storm", "group": "earth_fire_air", "mvp": false },
+    { "slug": "calidad_aire", "name_en": "Poor air quality", "group": "earth_fire_air", "mvp": false },
+    { "slug": "sequia", "name_en": "Drought", "group": "earth_fire_air", "mvp": false }
+  ]
+}

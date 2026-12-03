@@ -24,9 +24,17 @@ _emergency_repo = EmergencyNumberRepository()
 class RiskView(APIView):
     """GET /api/v1/risk?lat=&lon=
 
+    Optional ``refresh=true|false`` (default false): ``true`` skips the response
+    cache and every provider cache (the user pressed "update location").
+
     Orchestrates location resolution, the alert engine and the
     recommendation/emergency repositories into the shape fixed by
-    docs/api-contract.md. Deliberately does NOT use
+    docs/api-contract.md. ``alerts`` are already sorted by priority
+    (``alerts[0]`` is the featured one); every alert carries the nullable
+    fields ``issued_at, issued_precision, peak_starts_at, peak_ends_at,
+    probability_percent, probability_basis, intensity, scope, resolution_km,
+    distance_km`` and ``starts_at`` may be null. ``updated_at`` is the time
+    this response was generated, not a phenomenon time. Deliberately does NOT use
     @handle_supabase_unavailable: a Supabase failure while fetching
     recommendations or emergency numbers degrades to an auxiliary status
     instead of a blanket 503.
@@ -58,8 +66,19 @@ class RiskView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        refresh_param = request.query_params.get("refresh")
+        if refresh_param is None:
+            refresh = False
+        elif refresh_param.strip().lower() in ("true", "false"):
+            refresh = refresh_param.strip().lower() == "true"
+        else:
+            return Response(
+                {"error": "Invalid parameter: refresh (use true or false)"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         try:
-            return self._handle(lat, lon)
+            return self._handle(lat, lon, refresh)
         except Exception as exc:  # noqa: BLE001 - last-resort guard
             logger.exception("Unexpected error computing risk for (%s, %s)", lat, lon)
             return Response(
@@ -67,7 +86,7 @@ class RiskView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-    def _handle(self, lat: float, lon: float) -> Response:
+    def _handle(self, lat: float, lon: float, refresh: bool = False) -> Response:
         try:
             location = resolve_location(lat, lon)
         except ExternalServiceError as exc:
@@ -76,13 +95,19 @@ class RiskView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        cached = alert_engine.get_cached_response(lat, lon)
+        cached = alert_engine.get_cached_response(lat, lon, refresh=refresh)
         if cached is not None:
             cached = dict(cached)
             cached["location"] = {**cached["location"], "lat": lat, "lon": lon}
             return Response(cached)
 
-        alerts_result = alert_engine.compute_alerts(location["country_code"], lat, lon)
+        alerts_result = alert_engine.compute_alerts(
+            location["country_code"], lat, lon, refresh=refresh
+        )
+        # Open-Meteo shares one cached forecast between alerts and current
+        # weather: compute_alerts(refresh=True) has just re-fetched it, so the
+        # current-weather lookup reads that fresh entry instead of a second call.
+        current_weather = alert_engine.get_current_weather(lat, lon)
 
         recommendations: dict = {}
         aux_statuses: list[alert_engine.SourceStatus] = []
@@ -120,6 +145,7 @@ class RiskView(APIView):
                 "city": location["city"],
             },
             "overall_level": alerts_result.overall_level,
+            "current_weather": dataclasses.asdict(current_weather),
             "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "sources_status": [dataclasses.asdict(s) for s in all_statuses],
             "alerts": [dataclasses.asdict(a) for a in alerts_result.alerts],

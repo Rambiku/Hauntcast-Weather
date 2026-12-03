@@ -11,6 +11,8 @@ __all__ = [
     "senamhi_level",
     "senamhi_river_level",
     "nws_level",
+    "senamhi_level_strict",
+    "senamhi_river_level_strict",
     "cap_estimated",
 ]
 
@@ -121,6 +123,31 @@ def _as_integral(value: object) -> int | None:
     if isinstance(value, float) and math.isfinite(value) and value.is_integer():
         return int(value)
     return None
+
+
+def _lookup_strict(table: dict[str, int], value: object) -> int | None:
+    """Like ``_lookup`` but returns None for unknown/malformed input.
+
+    The tolerant mappers above deliberately turn unknown input into
+    UNKNOWN_LEVEL so the risk is never lowered. Providers that must tell
+    "the source gave an unreadable value" apart from "the source confirmed a
+    Caution level" call the strict variants and report the former as a data
+    quality problem instead of inventing an alert.
+    """
+    normalized = _normalize(value)
+    if normalized is None:
+        return None
+    return table.get(normalized)
+
+
+def senamhi_level_strict(nivel: object) -> int | None:
+    """``senamhi_level`` for layers 2 and 5, but None when NIVEL is not "Nivel 1".."Nivel 4"."""
+    return _lookup_strict(_SENAMHI_LEVELS, nivel)
+
+
+def senamhi_river_level_strict(color_text: object) -> int | None:
+    """``senamhi_river_level``, but None when COLOR_TEXT is not AMARILLO/NARANJA/ROJO."""
+    return _lookup_strict(_SENAMHI_RIVER_COLORS, color_text)
 
 
 def cap_estimated(level: object) -> int:

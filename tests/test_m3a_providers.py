@@ -1,5 +1,5 @@
 # tests/test_m3a_providers.py
-"""M3a provider tests: Open-Meteo, NWS, and USGS.
+"""M3a provider tests: NWS and USGS (Open-Meteo has its own file).
 
 All tests use saved fixtures; no live HTTP calls are made.
 ``unittest.mock.patch`` intercepts ``httpx.get`` and returns a fake response
@@ -52,304 +52,6 @@ def _mock_response(data: dict, status_code: int = 200) -> MagicMock:
     return mock
 
 
-# ---------------------------------------------------------------------------
-# Minimal safe Open-Meteo payload (all values below every threshold)
-# ---------------------------------------------------------------------------
-
-_SAFE_HOURLY: dict = {
-    "time": [f"2026-11-25T{h:02d}:00" for h in range(24)],
-    "precipitation": [0.0] * 24,
-    "weather_code": [1] * 24,
-    "wind_gusts_10m": [10.0] * 24,
-    "temperature_2m": [22.0] * 24,
-    "uv_index": [3.0] * 24,
-    "snowfall": [0.0] * 24,
-    "visibility": [30000.0] * 24,
-}
-_SAFE_OPEN_METEO: dict = {
-    "latitude": -16.4, "longitude": -71.55,
-    "hourly_units": {}, "hourly": _SAFE_HOURLY,
-}
-
-# WMO codes that must NOT be classified as thunderstorm or hail:
-# 61 = slight rain, 63 = moderate rain — both are higher numbers than 95
-# but are not storm codes.
-_MIXED_WMO_HOURLY: dict = {
-    **_SAFE_HOURLY,
-    "weather_code": [
-        61, 61, 63, 63, 61, 61,   # rain codes — no storm/hail
-        1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1,
-    ],
-}
-_MIXED_WMO_OPEN_METEO: dict = {
-    "latitude": -16.4, "longitude": -71.55,
-    "hourly_units": {}, "hourly": _MIXED_WMO_HOURLY,
-}
-
-
-# ===========================================================================
-# TestOpenMeteoProvider
-# ===========================================================================
-
-class TestOpenMeteoProvider:
-
-    def _make_provider(self):
-        """Return a fresh provider with an empty cache."""
-        from integrations.weather_providers.open_meteo import OpenMeteoProvider
-        p = OpenMeteoProvider()
-        p._cache._store.clear()
-        return p
-
-    # --- Coverage -----------------------------------------------------------
-
-    def test_covers_any_country(self):
-        p = self._make_provider()
-        for code in ("PE", "US", "MX", "DE", "ZZ", ""):
-            assert p.covers(code) is True
-
-    # --- Basic success path -------------------------------------------------
-
-    def test_returns_ok_true_on_success(self):
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is True
-        assert result.error is None
-        assert isinstance(result.alerts, list)
-
-    # --- Specific hazards from fixture --------------------------------------
-
-    def test_lluvia_intensa_level_from_precipitation(self):
-        """Fixture has max precipitation 20.1 mm/h → level 2 (≥15, <30)."""
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        lluvia = [a for a in result.alerts if a.hazard == "lluvia_intensa"]
-        assert lluvia, "Expected a lluvia_intensa alert"
-        assert lluvia[0].level == 2
-        assert lluvia[0].kind == "estimated"
-        assert lluvia[0].source == "open_meteo"
-
-    def test_radiacion_uv_detected(self):
-        """Fixture has max UV index 11.2 → level 3 (≥11)."""
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        uv = [a for a in result.alerts if a.hazard == "radiacion_uv"]
-        assert uv, "Expected a radiacion_uv alert"
-        assert uv[0].level == 3
-
-    def test_ola_calor_detected(self):
-        """Fixture has max temp 40.1 °C → level 2 (≥39, <42)."""
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        heat = [a for a in result.alerts if a.hazard == "ola_calor"]
-        assert heat, "Expected an ola_calor alert"
-        assert heat[0].level == 2
-
-    def test_viento_fuerte_detected(self):
-        """Fixture has max gust 60.1 km/h → level 1 (≥50, <70)."""
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        wind = [a for a in result.alerts if a.hazard == "viento_fuerte"]
-        assert wind, "Expected a viento_fuerte alert"
-        assert wind[0].level == 1
-
-    def test_no_alerts_when_all_values_below_thresholds(self):
-        """Safe fixture → ok=True, empty alerts list."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response(_SAFE_OPEN_METEO)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is True
-        assert result.error is None
-        assert result.alerts == []
-
-    # --- WMO code correctness (issue 4) ------------------------------------
-
-    def test_mixed_wmo_codes_no_storm_or_hail(self):
-        """Codes 61 and 63 (rain) are numerically > 95 in some sequences but
-        must NOT produce thunderstorm or hail alerts."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response(_MIXED_WMO_OPEN_METEO)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        slugs = {a.hazard for a in result.alerts}
-        assert "tormenta_electrica" not in slugs
-        assert "granizo" not in slugs
-
-    def test_wmo_code_95_produces_storm_level_1(self):
-        """Single code 95 → tormenta_electrica level 1."""
-        p = self._make_provider()
-        payload = copy.deepcopy(_SAFE_OPEN_METEO)
-        payload["hourly"]["weather_code"] = [95] + [1] * 23
-        with patch("httpx.get", return_value=_mock_response(payload)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        storm = [a for a in result.alerts if a.hazard == "tormenta_electrica"]
-        assert storm, "Expected a tormenta_electrica alert"
-        assert storm[0].level == 1
-
-    def test_wmo_code_99_produces_storm_level_3(self):
-        """Single code 99 → tormenta_electrica level 3."""
-        p = self._make_provider()
-        payload = copy.deepcopy(_SAFE_OPEN_METEO)
-        payload["hourly"]["weather_code"] = [99] + [1] * 23
-        with patch("httpx.get", return_value=_mock_response(payload)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        storm = [a for a in result.alerts if a.hazard == "tormenta_electrica"]
-        assert storm, "Expected a tormenta_electrica alert"
-        assert storm[0].level == 3
-
-    def test_wmo_code_99_alongside_63_still_produces_storm(self):
-        """Code 99 mixed with higher non-storm codes must still fire at level 3."""
-        p = self._make_provider()
-        payload = copy.deepcopy(_SAFE_OPEN_METEO)
-        # 63 > 99 numerically but is not a storm code; 99 must still win
-        payload["hourly"]["weather_code"] = [63, 63, 99] + [1] * 21
-        with patch("httpx.get", return_value=_mock_response(payload)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        storm = [a for a in result.alerts if a.hazard == "tormenta_electrica"]
-        assert storm, "Expected a tormenta_electrica alert"
-        assert storm[0].level == 3
-
-    # --- Response validation (issue 3) -------------------------------------
-
-    def test_ok_false_when_hourly_missing(self):
-        """Response without 'hourly' key → ok=False."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response({"latitude": -16.4})):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is False
-        assert result.alerts == []
-        assert result.error is not None
-
-    def test_ok_false_when_required_variable_missing(self):
-        """Response with 'hourly' but missing 'uv_index' → ok=False."""
-        p = self._make_provider()
-        incomplete = copy.deepcopy(_SAFE_OPEN_METEO)
-        del incomplete["hourly"]["uv_index"]
-        with patch("httpx.get", return_value=_mock_response(incomplete)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is False
-        assert "uv_index" in (result.error or "")
-
-    def test_valid_response_with_no_hazards_returns_ok_true(self):
-        """A structurally valid response below all thresholds must return ok=True."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response(_SAFE_OPEN_METEO)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is True
-        assert result.alerts == []
-
-    # --- Precise coordinates sent to API (issue 1) -------------------------
-
-    def test_precise_coords_used_in_http_request(self):
-        """The HTTP request must use the original lat/lon, not rounded ones."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response(_SAFE_OPEN_METEO)) as mock_get:
-            p.fetch_alerts(-16.409, -71.537)
-        call_kwargs = mock_get.call_args
-        params = call_kwargs[1].get("params") or call_kwargs[0][1] if call_kwargs[0] else {}
-        # params may be passed as keyword argument
-        if not params and call_kwargs.kwargs:
-            params = call_kwargs.kwargs.get("params", {})
-        assert params.get("latitude") == -16.409
-        assert params.get("longitude") == -71.537
-
-    # --- Error handling -----------------------------------------------------
-
-    def test_ok_false_on_network_error(self):
-        import httpx as _httpx
-        p = self._make_provider()
-        with patch("httpx.get", side_effect=_httpx.TimeoutException("timed out")):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is False
-        assert result.alerts == []
-        assert result.error is not None
-
-    def test_ok_false_on_http_error(self):
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response({}, status_code=500)):
-            result = p.fetch_alerts(-16.409, -71.537)
-        assert result.ok is False
-        assert result.alerts == []
-
-    # --- Cache behaviour ----------------------------------------------------
-
-    def test_cache_hit_skips_http(self):
-        """Second call with same coordinates must not invoke httpx.get."""
-        p = self._make_provider()
-        fixture = _load_fixture("open_meteo_arequipa.json")
-        with patch("httpx.get", return_value=_mock_response(fixture)) as mock_get:
-            p.fetch_alerts(-16.409, -71.537)
-            p.fetch_alerts(-16.409, -71.537)
-        mock_get.assert_called_once()
-
-    def test_nearby_coords_share_cache_bucket(self):
-        """Coordinates that round to the same bucket must reuse the cache."""
-        p = self._make_provider()
-        with patch("httpx.get", return_value=_mock_response(_SAFE_OPEN_METEO)) as mock_get:
-            p.fetch_alerts(-16.40, -71.55)   # already on grid
-            p.fetch_alerts(-16.41, -71.56)   # rounds to same bucket
-        mock_get.assert_called_once()
-
-    # --- Hypothesis property tests ------------------------------------------
-
-    class TestOpenMeteoNormalizer:
-
-        @settings(max_examples=200)
-        @given(
-            precip=st.floats(min_value=0.0, max_value=200.0, allow_nan=False),
-            wind=st.floats(min_value=0.0, max_value=300.0, allow_nan=False),
-            uv=st.floats(min_value=0.0, max_value=20.0, allow_nan=False),
-            snow=st.floats(min_value=0.0, max_value=50.0, allow_nan=False),
-            temp=st.floats(min_value=-30.0, max_value=55.0, allow_nan=False),
-            visibility=st.floats(min_value=0.0, max_value=50000.0, allow_nan=False),
-        )
-        def test_all_levels_in_range(
-            self, precip, wind, uv, snow, temp, visibility
-        ):
-            from integrations.weather_providers.open_meteo import (
-                _precip_level, _wind_level, _uv_level,
-                _snow_level, _frost_level, _heat_level, _fog_level,
-            )
-            from services.risk_scale import cap_estimated, MIN_LEVEL, MAX_ESTIMATED_LEVEL
-
-            for fn, val in [
-                (_precip_level, precip),
-                (_wind_level, wind),
-                (_uv_level, uv),
-                (_snow_level, snow),
-                (_frost_level, temp),
-                (_heat_level, temp),
-                (_fog_level, visibility),
-            ]:
-                raw = fn(val)
-                capped = cap_estimated(raw)
-                assert MIN_LEVEL <= capped <= MAX_ESTIMATED_LEVEL
-                assert type(capped) is int
-
-        @settings(max_examples=200)
-        @given(alerts=st.just(None))
-        def test_slugs_are_valid(self, alerts):
-            from integrations.weather_providers.open_meteo import parse_open_meteo_response
-            fixture = _load_fixture("open_meteo_arequipa.json")
-            result_alerts = parse_open_meteo_response(fixture, -16.409, -71.537)
-            for alert in result_alerts:
-                assert alert.hazard in VALID_HAZARD_SLUGS
-                assert 0 <= alert.level <= 3
-                assert alert.kind == "estimated"
-
-
-# ===========================================================================
-# TestNWSProvider
 # ===========================================================================
 
 class TestNWSProvider:
@@ -472,19 +174,69 @@ class TestNWSProvider:
         result = _to_utc_iso("2026-11-25T12:00:00Z")
         assert result == "2026-11-25T12:00:00Z"
 
-    def test_missing_timestamp_skips_alert(self):
-        """An alert with no onset and no effective must be skipped."""
+    def test_missing_timestamp_does_not_skip_alert(self):
+        """An official alert with no onset/effective/ends/expires is kept, times None."""
         p = self._make_provider()
         fixture = copy.deepcopy(_load_fixture("nws_alerts_miami.json"))
-        # Remove timestamps from the first feature
-        fixture["features"][0]["properties"]["onset"] = None
-        fixture["features"][0]["properties"]["effective"] = None
+        props = fixture["features"][0]["properties"]
+        for key in ("onset", "effective", "ends", "expires"):
+            props[key] = None
         with patch("httpx.get", return_value=_mock_response(fixture)):
             result = p.fetch_alerts(25.77, -80.19)
-        # First alert (Flood Warning) must be absent; others remain
         flood = [a for a in result.alerts if a.hazard == "inundacion"]
-        assert not flood, "Alert with missing timestamp should have been skipped"
-        assert len(result.alerts) == 2
+        assert len(flood) == 1, "official alert must not be dropped"
+        assert flood[0].level == 3
+        assert flood[0].starts_at is None
+        assert flood[0].ends_at is None
+        assert len(result.alerts) == 3
+
+    def test_starts_at_prefers_onset_then_effective(self):
+        from integrations.weather_providers.nws import parse_nws_response
+        fixture = copy.deepcopy(_load_fixture("nws_alerts_miami.json"))
+        props = fixture["features"][0]["properties"]
+        props["onset"] = "2026-11-25T14:00:00Z"
+        props["effective"] = "2026-11-25T12:00:00Z"
+        assert parse_nws_response(fixture)[0].starts_at == "2026-11-25T14:00:00Z"
+        props["onset"] = None
+        assert parse_nws_response(fixture)[0].starts_at == "2026-11-25T12:00:00Z"
+
+    def test_ends_at_prefers_ends_then_expires(self):
+        from integrations.weather_providers.nws import parse_nws_response
+        fixture = copy.deepcopy(_load_fixture("nws_alerts_miami.json"))
+        props = fixture["features"][0]["properties"]
+        props["ends"] = "2026-11-26T03:00:00Z"
+        props["expires"] = "2026-11-26T05:00:00Z"
+        assert parse_nws_response(fixture)[0].ends_at == "2026-11-26T03:00:00Z"
+        props["ends"] = None
+        assert parse_nws_response(fixture)[0].ends_at == "2026-11-26T05:00:00Z"
+
+    def test_issued_at_is_sent_with_datetime_precision(self):
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)):
+            result = p.fetch_alerts(25.77, -80.19)
+        for alert in result.alerts:
+            assert alert.issued_at == "2026-11-25T16:45:00Z"  # sent, -05:00 -> UTC
+            assert alert.issued_precision == "datetime"
+
+    def test_missing_sent_gives_no_issued_precision(self):
+        from integrations.weather_providers.nws import parse_nws_response
+        fixture = copy.deepcopy(_load_fixture("nws_alerts_miami.json"))
+        fixture["features"][0]["properties"]["sent"] = None
+        alert = parse_nws_response(fixture)[0]
+        assert alert.issued_at is None
+        assert alert.issued_precision is None
+
+    def test_scope_point_and_area_name(self):
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)):
+            result = p.fetch_alerts(25.77, -80.19)
+        for alert in result.alerts:
+            assert alert.scope == "point"
+            assert alert.distance_km is None
+        flood = [a for a in result.alerts if a.hazard == "inundacion"][0]
+        assert flood.area_name == "Miami-Dade; Broward"
 
     def test_starts_at_is_never_empty_string(self):
         """No alert may have an empty string for starts_at."""
@@ -534,6 +286,44 @@ class TestNWSProvider:
             p.fetch_alerts(25.77, -80.19)
             p.fetch_alerts(25.77, -80.19)
         mock_get.assert_called_once()
+
+    # --- Cache key (4 decimals) and refresh ---------------------------------
+
+    def test_cache_key_uses_four_decimals(self):
+        """Same 4-decimal point shares the cache; a different 4th decimal does not."""
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)) as mock_get:
+            p.fetch_alerts(25.77001, -80.19001)
+            p.fetch_alerts(25.77002, -80.19002)   # rounds to the same 4-decimal key
+            assert mock_get.call_count == 1
+            p.fetch_alerts(25.7701, -80.1900)     # different key
+            assert mock_get.call_count == 2
+
+    def test_nearby_points_across_rounding_boundary_use_different_keys(self):
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)) as mock_get:
+            p.fetch_alerts(25.77004, -80.19)   # rounds to 25.7700
+            p.fetch_alerts(25.77006, -80.19)   # rounds to 25.7701
+        assert mock_get.call_count == 2
+
+    def test_refresh_bypasses_cache(self):
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)) as mock_get:
+            p.fetch_alerts(25.77, -80.19)
+            p.fetch_alerts(25.77, -80.19, refresh=True)
+        assert mock_get.call_count == 2
+
+    def test_failures_are_not_cached(self):
+        import httpx as _httpx
+        p = self._make_provider()
+        fixture = _load_fixture("nws_alerts_miami.json")
+        with patch("httpx.get", side_effect=_httpx.TimeoutException("t")):
+            assert p.fetch_alerts(25.77, -80.19).ok is False
+        with patch("httpx.get", return_value=_mock_response(fixture)):
+            assert p.fetch_alerts(25.77, -80.19).ok is True
 
     # --- Instruction / recommendation field ---------------------------------
 
@@ -664,7 +454,136 @@ class TestUSGSProvider:
             p.fetch_alerts(-16.409, -71.537)
         mock_get.assert_called_once()
 
+    # --- Distance, scope, times ---------------------------------------------
+
+    @staticmethod
+    def _quake(lat: float, lon: float, mag: float = 5.0, ident: str = "x1", time_ms: int = 1732492800000) -> dict:
+        return {
+            "type": "Feature",
+            "id": ident,
+            "properties": {"mag": mag, "place": "Somewhere", "time": time_ms},
+            "geometry": {"type": "Point", "coordinates": [lon, lat, 10.0]},
+        }
+
+    @staticmethod
+    def _deg_for_km(km: float) -> float:
+        import math
+        from integrations.weather_providers.geo import EARTH_RADIUS_KM
+        return math.degrees(km / EARTH_RADIUS_KM)
+
+    def test_distance_scope_and_times(self):
+        from integrations.weather_providers.geo import haversine_km
+        p = self._make_provider()
+        fixture = _load_fixture("usgs_arequipa.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)):
+            result = p.fetch_alerts(-16.409, -71.537)
+        by_id = {a.id: a for a in result.alerts}
+        near = by_id["usgs-us7000abc1"]
+        assert near.scope == "regional"
+        assert near.ends_at is None
+        assert near.starts_at == "2024-11-25T00:00:00Z"   # event time, not query time
+        assert near.issued_at is None
+        expected = haversine_km(-16.409, -71.537, -16.57, -71.32)
+        assert near.distance_km == pytest.approx(expected, abs=0.06)
+        far = by_id["usgs-us7000abc2"]
+        assert far.distance_km == pytest.approx(
+            haversine_km(-16.409, -71.537, -16.78, -73.12), abs=0.06)
+
+    def test_fetch_uses_340_km_radius(self):
+        p = self._make_provider()
+        fixture = _load_fixture("usgs_arequipa.json")
+        with patch("httpx.get", return_value=_mock_response(fixture)) as mock_get:
+            p.fetch_alerts(-16.409, -71.537)
+        params = mock_get.call_args.kwargs["params"]
+        assert params["maxradiuskm"] == 340
+
+    def test_radius_boundary_just_inside_and_outside_300_km(self):
+        from integrations.weather_providers.usgs import parse_usgs_response
+        inside = self._quake(self._deg_for_km(299.9), 0.0, ident="in")
+        outside = self._quake(self._deg_for_km(300.1), 0.0, ident="out")
+        alerts = parse_usgs_response({"features": [inside, outside]}, 0.0, 0.0)
+        assert [a.id for a in alerts] == ["usgs-in"]
+        assert alerts[0].distance_km == pytest.approx(299.9, abs=0.1)
+
+    def test_server_radius_340_is_filtered_to_300_at_serve_time(self):
+        """The upstream query returns events up to 340 km; those beyond 300 km are dropped."""
+        p = self._make_provider()
+        data = {"features": [
+            self._quake(self._deg_for_km(320.0), 0.0, ident="far"),
+            self._quake(self._deg_for_km(100.0), 0.0, ident="near"),
+        ]}
+        with patch("httpx.get", return_value=_mock_response(data)):
+            result = p.fetch_alerts(0.0, 0.0)
+        assert result.ok is True
+        assert [a.id for a in result.alerts] == ["usgs-near"]
+
+    def test_event_without_position_is_kept_with_unknown_distance(self):
+        from integrations.weather_providers.usgs import parse_usgs_response
+        feature = self._quake(0.0, 0.0)
+        feature["geometry"] = None
+        alerts = parse_usgs_response({"features": [feature]}, 0.0, 0.0)
+        assert len(alerts) == 1
+        assert alerts[0].distance_km is None
+
+    def test_malformed_features_returns_error(self):
+        p = self._make_provider()
+        with patch("httpx.get", return_value=_mock_response({"features": {}})):
+            result = p.fetch_alerts(0.0, 0.0)
+        assert result.ok is False
+        assert result.alerts == []
+
+    # --- Cell cache (0.25 degrees) and refresh ------------------------------
+
+    def test_same_cell_shares_cache_but_distance_is_per_request(self):
+        p = self._make_provider()
+        data = {"features": [self._quake(0.10, 0.0, ident="q")]}
+        with patch("httpx.get", return_value=_mock_response(data)) as mock_get:
+            a = p.fetch_alerts(0.01, 0.01)
+            b = p.fetch_alerts(0.20, 0.20)   # same 0.25 cell as above
+        assert mock_get.call_count == 1
+        assert a.alerts[0].distance_km != b.alerts[0].distance_km
+
+    def test_points_across_cell_boundary_use_different_cache_entries(self):
+        p = self._make_provider()
+        data = {"features": []}
+        with patch("httpx.get", return_value=_mock_response(data)) as mock_get:
+            p.fetch_alerts(0.2499, 10.0)
+            p.fetch_alerts(0.2501, 10.0)
+        assert mock_get.call_count == 2
+
+    def test_refresh_bypasses_cache(self):
+        p = self._make_provider()
+        data = {"features": []}
+        with patch("httpx.get", return_value=_mock_response(data)) as mock_get:
+            p.fetch_alerts(0.1, 0.1)
+            p.fetch_alerts(0.1, 0.1, refresh=True)
+        assert mock_get.call_count == 2
+
+    def test_failures_are_not_cached(self):
+        import httpx as _httpx
+        p = self._make_provider()
+        with patch("httpx.get", side_effect=_httpx.TimeoutException("t")):
+            assert p.fetch_alerts(0.1, 0.1).ok is False
+        with patch("httpx.get", return_value=_mock_response({"features": []})) as mock_get:
+            assert p.fetch_alerts(0.1, 0.1).ok is True
+        assert mock_get.call_count == 1
+
     # --- Hypothesis property tests ------------------------------------------
+
+    @settings(max_examples=100)
+    @given(
+        lat=st.floats(min_value=-80, max_value=80, allow_nan=False),
+        lon=st.floats(min_value=-170, max_value=170, allow_nan=False),
+        dlat=st.floats(min_value=-6, max_value=6, allow_nan=False),
+        dlon=st.floats(min_value=-6, max_value=6, allow_nan=False),
+    )
+    def test_property_every_kept_alert_is_within_300_km(self, lat, lon, dlat, dlon):
+        from integrations.weather_providers.usgs import parse_usgs_response
+        feature = self._quake(lat + dlat, lon + dlon)
+        for alert in parse_usgs_response({"features": [feature]}, lat, lon):
+            assert alert.distance_km is not None
+            assert alert.distance_km <= 300.05
+            assert alert.ends_at is None
 
     class TestUSGSNormalizer:
 

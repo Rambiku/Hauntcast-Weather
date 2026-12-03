@@ -34,12 +34,14 @@ def resolve_location(lat: float, lon: float) -> dict:
         ExternalServiceError: when Nominatim fails. Supabase failures are
             logged and swallowed; they never prevent a result here.
     """
-    r_lat, r_lon = round_coords(lat, lon)
+    r_lat, r_lon = round_coords(lat, lon)   # centre of the PLACE_CELL_DEG cell
     cache_key = f"resolve:{r_lat}:{r_lon}"
 
     cached = location_cache.get(cache_key)
     if cached is not None:
-        return cached
+        # Copy: the cached entry belongs to the cell; the answer belongs to this
+        # request, so it carries this request's coordinates.
+        return {**cached, "lat": lat, "lon": lon}
 
     try:
         row = _location_repo.find_by_rounded_coords(r_lat, r_lon)

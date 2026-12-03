@@ -4,14 +4,28 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from integrations.weather_providers.geo import cell_center
+
 TTL_SECONDS: int = 900  # 15 minutes
+
+# Granularity of the PLACE-NAME cache (and of the Supabase ``locations`` lookup).
+# A place name (country, region, city) changes slowly, so a coarse 0.1 degree
+# cell (about 11 km) is enough. Risk data uses much finer keys (see
+# services/alert_engine.py and the providers); never reuse this cell for them.
+#
+# Known caveat: a cell can straddle a country or region border. The first
+# lookup in a cell decides the place name (and country code) returned for the
+# rest of the cell until the cache entry expires, so a point a few km on the
+# other side of a border may get the neighbouring country's name. The returned
+# place always carries the REQUEST's lat/lon, never the cell centre.
+PLACE_CELL_DEG: float = 0.1
 
 
 class LocationCache:
     """Process-level in-memory cache with a fixed TTL.
 
     Keys follow these conventions:
-      resolve lookups: "resolve:{rounded_lat}:{rounded_lon}"
+      resolve lookups: "resolve:{cell_centre_lat}:{cell_centre_lon}" (PLACE_CELL_DEG)
       search  lookups: "search:{normalized_q}"
 
     The singleton instance ``location_cache`` is used by both views.
@@ -41,16 +55,15 @@ location_cache = LocationCache()
 
 
 def round_coords(lat: float, lon: float) -> tuple[float, float]:
-    """Round lat/lon to the nearest 0.05 degree.
+    """Centre of the ``PLACE_CELL_DEG`` cell that contains the point.
 
-    Property 1: abs(result - raw) <= 0.025 for all valid inputs.
+    Every coordinate of one cell maps to the same centre, so it is the key of
+    the place-name cache and the value stored in / looked up from Supabase
+    ``locations``. It is NOT used for risk data (see the module docstring).
+    Property 1: abs(result - raw) <= PLACE_CELL_DEG / 2 for all valid inputs.
     Property 2: round_coords(*round_coords(lat, lon)) == round_coords(lat, lon).
     """
-    factor = 20.0  # 1 / 0.05
-    return (
-        round(round(lat * factor) / factor, 10),
-        round(round(lon * factor) / factor, 10),
-    )
+    return cell_center(lat, lon, PLACE_CELL_DEG)
 
 
 def normalize_query(q: str) -> str:

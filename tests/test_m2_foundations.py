@@ -73,6 +73,33 @@ class TestResolveLogic:
         assert resp.status_code == 200
         assert resp.json()["country_code"] == "PE"
 
+    def test_cached_place_is_copied_with_the_request_coordinates(self, client):
+        """A cell hit returns a copy carrying THIS request's lat/lon; the entry is untouched."""
+        from apps.locations.cache import round_coords
+        r_lat, r_lon = round_coords(-16.409, -71.537)
+        cached_data = {"lat": -16.409, "lon": -71.537, "country_code": "PE",
+                       "region": "Arequipa", "city": "Arequipa"}
+        location_cache.set(f"resolve:{r_lat}:{r_lon}", cached_data)
+        # -16.43 / -71.52 share the 0.1 degree cell with -16.409 / -71.537.
+        with patch("apps.locations.views.reverse_geocode") as mock_rg:
+            resp = client.get("/api/v1/locations/resolve", {"lat": "-16.43", "lon": "-71.52"})
+            mock_rg.assert_not_called()
+        assert resp.status_code == 200
+        body = resp.json()
+        assert (body["lat"], body["lon"]) == (-16.43, -71.52)
+        assert body["city"] == "Arequipa"
+        assert (cached_data["lat"], cached_data["lon"]) == (-16.409, -71.537)
+
+    def test_supabase_lookup_uses_the_place_cell_centre(self, client):
+        nominatim_data = {"country_code": "PE", "region": "Arequipa", "city": "Arequipa"}
+        from apps.locations.cache import round_coords
+        with patch("apps.locations.views._location_repo.find_by_rounded_coords",
+                   return_value=None) as find, \
+             patch("apps.locations.views._country_repo.find_by_iso_code", return_value=None), \
+             patch("apps.locations.views.reverse_geocode", return_value=nominatim_data):
+            client.get("/api/v1/locations/resolve", {"lat": "-16.409", "lon": "-71.537"})
+        find.assert_called_once_with(*round_coords(-16.409, -71.537))
+
     def test_nominatim_path_returns_200(self, client):
         """Cache miss + Supabase miss → calls Nominatim → returns 200."""
         nominatim_data = {"country_code": "PE", "region": "Arequipa", "city": "Arequipa"}

@@ -1,0 +1,121 @@
+{
+  "location": {
+    "lat": -16.409,
+    "lon": -71.537,
+    "country_code": "PE",
+    "region": "Arequipa",
+    "city": "Arequipa"
+  },
+  "overall_level": 3,
+  "updated_at": "2026-11-25T14:00:00Z",
+  "current_weather": {
+    "status": "ok",
+    "source": "open_meteo",
+    "observed_at": "2026-11-25T13:45:00Z",
+    "temperature_c": 17.2,
+    "apparent_temperature_c": 16.0,
+    "relative_humidity_pct": 38,
+    "weather_code": 2,
+    "is_day": true,
+    "wind_speed_kmh": 12.4,
+    "wind_gusts_kmh": 21.6,
+    "temp_max_c": 24.1,
+    "temp_min_c": 8.3,
+    "scope": "area",
+    "resolution_km": 11,
+    "grid_distance_km": 5.5,
+    "error": null
+  },
+  "sources_status": [
+    { "source": "senamhi", "ok": true, "error": null },
+    { "source": "open_meteo", "ok": true, "error": null },
+    { "source": "usgs", "ok": false, "error": "Request timed out" }
+  ],
+  "alerts": [
+    {
+      "id": "senamhi-layer2-3f9a1c0b7d21",
+      "hazard": "huayco",
+      "level": 3,
+      "kind": "official",
+      "source": "senamhi",
+      "title": "Ante el pronóstico de lluvias es probable la activación de quebradas.",
+      "description": "Ante el pronóstico de lluvias es probable la activación de quebradas en el distrito de Cayma.",
+      "official_recommendation": "Estar atentos a la información oficial de SENAMHI y autoridades locales.",
+      "area_name": "AREQUIPA / AREQUIPA / CAYMA",
+      "issued_at": "2026-11-25T00:00:00Z",
+      "issued_precision": "date",
+      "starts_at": null,
+      "ends_at": null,
+      "peak_starts_at": null,
+      "peak_ends_at": null,
+      "probability_percent": null,
+      "probability_basis": null,
+      "intensity": null,
+      "scope": "point",
+      "resolution_km": null,
+      "distance_km": null,
+      "source_url": "https://www.senamhi.gob.pe/"
+    },
+    {
+      "id": "open_meteo-lluvia_intensa-a1b2c3d4",
+      "hazard": "lluvia_intensa",
+      "level": 2,
+      "kind": "estimated",
+      "source": "open_meteo",
+      "title": "Heavy rain: High (20.1 mm/h)",
+      "description": "Maximum hourly precipitation of 20.1 mm/h expected in the next 24 hours.",
+      "official_recommendation": null,
+      "area_name": null,
+      "issued_at": null,
+      "issued_precision": null,
+      "starts_at": "2026-11-25T16:00:00Z",
+      "ends_at": "2026-11-25T21:00:00Z",
+      "peak_starts_at": "2026-11-25T18:00:00Z",
+      "peak_ends_at": "2026-11-25T19:00:00Z",
+      "probability_percent": 60,
+      "probability_basis": "precipitation",
+      "intensity": "high",
+      "scope": "area",
+      "resolution_km": 11,
+      "distance_km": null,
+      "source_url": "https://api.open-meteo.com/v1/forecast"
+    }
+  ],
+  "recommendations": {
+    "huayco": {
+      "before": [
+        "Identify whether your home is near a ravine, dry riverbed or steep slope.",
+        "Learn your district's evacuation routes and the nearest meeting point."
+      ],
+      "during": [
+        "Move away immediately from ravines, channels and slopes when heavy rain begins.",
+        "Do not attempt to cross an active debris flow on foot or by vehicle."
+      ],
+      "after": [
+        "Do not return to your home until INDECI or your municipality confirms it is safe.",
+        "Report structural damage to infrastructure (bridges, roads) to your municipality."
+      ],
+      "source": "INDECI"
+    },
+    "lluvia_intensa": {
+      "before": [
+        "Clear gutters and drains around your home to prevent blockages.",
+        "Prepare an emergency kit with a flashlight, drinking water and important documents."
+      ],
+      "during": [
+        "Stay indoors and keep away from windows.",
+        "Do not cross rivers, ravines or flooded streets on foot or by vehicle."
+      ],
+      "after": [
+        "Do not enter flooded areas until authorities confirm it is safe.",
+        "Check for structural damage to your home before re-entering."
+      ],
+      "source": "INDECI"
+    }
+  },
+  "emergency_numbers": [
+    { "label": "Fire Department (Bomberos)", "number": "116" },
+    { "label": "National Police (PNP)", "number": "105" },
+    { "label": "SAMU (ambulances – MINSA)", "number": "106" }
+  ]
+}

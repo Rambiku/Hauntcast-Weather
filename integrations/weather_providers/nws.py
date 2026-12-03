@@ -13,7 +13,8 @@ from typing import Any
 import httpx
 
 from integrations.weather_providers.base import HazardAlert, ProviderResult
-from integrations.weather_providers.cache import TTLCache, round_coords
+from integrations.weather_providers.cache import TTLCache
+from integrations.weather_providers.geo import point_key
 from services.risk_scale import nws_level
 
 # ---------------------------------------------------------------------------
@@ -121,8 +122,9 @@ def parse_nws_response(data: dict[str, Any]) -> list[HazardAlert]:
     This function is intentionally pure (no I/O) so it can be tested and
     targeted by Hypothesis independently of network calls.
 
-    Alerts whose ``starts_at`` cannot be resolved to a valid UTC timestamp
-    are skipped (we do not store an empty string for a required field).
+    An official alert is never dropped for missing timestamps (that would
+    lower the risk): ``starts_at`` is onset, else effective, else ``None``;
+    ``ends_at`` is ends, else expires, else ``None``; ``issued_at`` is ``sent``.
     """
     alerts: list[HazardAlert] = []
     features = _validate_nws_response(data)
@@ -135,12 +137,9 @@ def parse_nws_response(data: dict[str, Any]) -> list[HazardAlert]:
             # Unknown event type — skip rather than invent a slug.
             continue
 
-        # Resolve starts_at; skip the alert if no valid timestamp is available.
         starts_at = _to_utc_iso(props.get("onset")) or _to_utc_iso(props.get("effective"))
-        if not starts_at:
-            continue
-
-        ends_at = _to_utc_iso(props.get("expires"))
+        ends_at = _to_utc_iso(props.get("ends")) or _to_utc_iso(props.get("expires"))
+        issued_at = _to_utc_iso(props.get("sent"))
         severity = props.get("severity") or "Unknown"
         level = nws_level(severity)
 
@@ -158,6 +157,9 @@ def parse_nws_response(data: dict[str, Any]) -> list[HazardAlert]:
                 starts_at=starts_at,
                 ends_at=ends_at,
                 source_url=_BASE_URL,
+                issued_at=issued_at,
+                issued_precision="datetime" if issued_at else None,
+                scope="point",
             )
         )
 
@@ -180,17 +182,19 @@ class NWSProvider:
         """NWS covers only the United States."""
         return country_code == "US"
 
-    def fetch_alerts(self, lat: float, lon: float) -> ProviderResult:
+    def fetch_alerts(
+        self, lat: float, lon: float, refresh: bool = False
+    ) -> ProviderResult:
         """Fetch active NWS alerts for the given coordinates.
 
         Never raises; on any error returns ok=False with a description.
-        Uses precise lat/lon for the HTTP request; rounded coords only for
-        the cache key.
+        Uses precise lat/lon for the HTTP request. The cache key is the point
+        rounded to 4 decimals (about 11 m); only ok results are cached and
+        ``refresh=True`` skips the cache read.
         """
         try:
-            lat_r, lon_r = round_coords(lat, lon)
-            cache_key = f"{lat_r}:{lon_r}"
-            cached = self._cache.get(cache_key)
+            cache_key = point_key(lat, lon, 4)
+            cached = None if refresh else self._cache.get(cache_key)
             if cached is not None:
                 return cached
 

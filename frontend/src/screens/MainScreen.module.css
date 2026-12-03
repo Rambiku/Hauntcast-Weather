@@ -1,0 +1,132 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.screen > * {
+  max-width: 100%;
+}
+
+.location {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.muted {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sectionTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.alertList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.screen > section,
+.screen > div:not(.riseBanner) {
+  align-self: stretch;
+}
+
+.whatToDo {
+  padding: 1rem 1.25rem;
+  border: 2px solid #b91c1c;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.whatToDoTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.whatToDo ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.officialAdvice {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+.calm {
+  padding: 1.25rem;
+  border: 1px solid #6d28d9;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.calm h2 {
+  margin: 0 0 0.25rem;
+}
+
+.emergency {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emergency li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.riseBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  align-self: stretch;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: #7f1d1d;
+  color: #fff;
+  font-weight: 700;
+}
+
+.riseBanner button {
+  padding: 0.25rem 0.75rem;
+  border: 1.5px solid #fff;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.change {
+  align-self: stretch;
+}
+
+.change summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.insufficient {
+  padding: 1.25rem;
+  border: 2px dashed var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.insufficient h2 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-title);
+  text-transform: uppercase;
+}
