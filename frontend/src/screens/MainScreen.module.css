@@ -41,8 +41,8 @@
   padding: 1rem 1.25rem;
   border: 2px solid #b91c1c;
   border-radius: 0.75rem;
-  background: #fff7ed;
-  color: #431407;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .whatToDoTitle {
@@ -64,8 +64,8 @@
   padding: 1.25rem;
   border: 1px solid #6d28d9;
   border-radius: 0.75rem;
-  background: #f5f3ff;
-  color: #2e1065;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .calm h2 {
@@ -118,13 +118,15 @@
   margin-bottom: 0.5rem;
 }
 
-.useGps {
-  margin-top: 0.5rem;
-  padding: 0.5rem 1rem;
-  border: 1.5px solid var(--accent);
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
+.insufficient {
+  padding: 1.25rem;
+  border: 2px dashed var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.insufficient h2 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-title);
+  text-transform: uppercase;
 }

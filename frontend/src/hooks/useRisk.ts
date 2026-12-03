@@ -28,7 +28,7 @@ export function describeError(err: unknown): string {
   return err instanceof Error ? err.message : 'Unknown error'
 }
 
-export function useRisk(coords: Coords | null): UseRiskResult {
+export function useRisk(coords: Coords | null, refreshNonce = 0): UseRiskResult {
   const [data, setData] = useState<RiskResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,12 +45,12 @@ export function useRisk(coords: Coords | null): UseRiskResult {
     coordsRef.current = coords
   }, [coords])
 
-  const load = useCallback(async (target: Coords) => {
+  const load = useCallback(async (target: Coords, refresh = false) => {
     const id = ++requestId.current
     setLoading(true)
     setError(null)
     try {
-      const result = await fetchRisk(target.lat, target.lon)
+      const result = await fetchRisk(target.lat, target.lon, { refresh })
       if (id !== requestId.current) return
 
       const prev = previous.current
@@ -77,10 +77,15 @@ export function useRisk(coords: Coords | null): UseRiskResult {
     }
   }, [])
 
-  // Fetch whenever the (already debounced) position changes.
+  // Fetch whenever the (already debounced) position changes. A new nonce means the
+  // user asked for a fresh position: bypass the server caches too.
+  const handledNonce = useRef(refreshNonce)
   useEffect(() => {
-    if (coords) void load(coords)
-  }, [coords, load])
+    if (!coords) return
+    const refresh = refreshNonce !== handledNonce.current
+    handledNonce.current = refreshNonce
+    void load(coords, refresh)
+  }, [coords, refreshNonce, load])
 
   // Re-fetch when the tab becomes visible again after 10+ minutes.
   useEffect(() => {
@@ -103,7 +108,7 @@ export function useRisk(coords: Coords | null): UseRiskResult {
   }, [load])
 
   const retry = useCallback(() => {
-    if (coordsRef.current) void load(coordsRef.current)
+    if (coordsRef.current) void load(coordsRef.current, true)
   }, [load])
 
   const dismissRise = useCallback(() => setRisenTo(null), [])

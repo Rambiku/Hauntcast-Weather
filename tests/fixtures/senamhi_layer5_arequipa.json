@@ -7,7 +7,10 @@
         "RECOMENDAC": "Evitar zonas de inundación.",
         "NOMBDEP": "AREQUIPA",
         "NOMBPROV": "AREQUIPA",
-        "NOMBDIST": "AREQUIPA"
+        "NOMBDIST": "AREQUIPA",
+        "OBJECTID": 1,
+        "FECHA": 1796169600000,
+        "RESPONS": "SENAMHI"
       }
     }
   ]

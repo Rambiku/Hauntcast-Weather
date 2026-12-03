@@ -1452,3 +1452,5 @@ automated `pytest` suite.
   built from `prevention_recommendations`, not instead of it.
 - This response shape is `docs/api-contract.md`, unchanged by this spec. Any future change to it needs
   a PR approved by both teammates, per `structure.md`.
+
+> **M5b update.** See .kiro/specs/m5b-weather-home/design.md: alerts use the documented priority order, the response cache key has 4 decimals, and `refresh` bypasses response and provider caches.

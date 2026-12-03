@@ -237,3 +237,16 @@ espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.
 - Decidir si baja el plazo global.
 - Los números de emergencia y las recomendaciones solo existen para PE, US y MX; para otros países, como España, las listas vienen vacías.
 - El historial de alertas en Supabase requiere ampliar el esquema.
+
+## M5b · Pantalla de inicio centrada en el clima y datos honestos
+
+**Qué se hizo:** spec `.kiro/specs/m5b-weather-home/` (requirements, design, tasks). Dos sub-agentes trabajaron en paralelo con propiedad de archivos separada: uno en Open-Meteo, motor y API; otro en SENAMHI, SMN, NWS, USGS y GDACS. El diseño sirvió de contrato entre ambos.
+**Qué cambió para el usuario:** clima actual primero, alerta prioritaria con recomendaciones paso a paso, botón "Actualizar ubicación" que pide una posición nueva al navegador, identidad Rambiku y fondo de Arequipa con desplazamiento pausable.
+**Hallazgos de datos reales:**
+- La capa 4 de SENAMHI (ríos) nunca devolvía alertas: la consulta puntual no encuentra estaciones. Ahora se consulta con `distance=25000` y se informa `distance_km`.
+- SENAMHI no entrega vigencia (solo fecha de emisión); antes se inventaban 24 h. Ahora `starts_at/ends_at` son `null`.
+- Valores desconocidos de SENAMHI se convertían en una alerta real de nivel 2. Ahora no generan alerta y marcan la fuente con calidad parcial.
+- SMN comparaba distancias en grados; ahora usa km y rechaza municipios a más de 30 km.
+- La caché de 0,05° (varios km en Arequipa) servía la respuesta de un punto como si fuera de otro. Ahora la respuesta usa 4 decimales y el nombre del lugar una celda aparte de 0,1°.
+- El nombre del peligro "Extreme UV radiation" contradecía un nivel 2; el texto visible ahora es "UV radiation".
+**Números:** backend 12 archivos de test en verde (incluye 49 de `test_geo.py` y 147 de Open-Meteo); frontend 153 tests; Lighthouse accesibilidad 100 en móvil y escritorio.

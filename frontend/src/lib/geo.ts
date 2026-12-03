@@ -13,3 +13,14 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
   return EARTH_RADIUS_KM * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))))
 }
+
+/**
+ * Accuracy text that never claims more precision than the device reports:
+ * 5 m steps under 100 m, 50 m steps under 1 km, then 0.1 km.
+ */
+export function formatAccuracy(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return ''
+  if (meters < 100) return `\u00b1 ${Math.max(5, Math.round(meters / 5) * 5)} m`
+  if (meters < 1000) return `\u00b1 ${Math.round(meters / 50) * 50} m`
+  return `\u00b1 ${(Math.round(meters / 100) / 10).toFixed(1)} km`
+}

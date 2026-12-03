@@ -303,3 +303,5 @@ These constraints must be met before M5 is considered done:
 | `MainScreen` shows error state on API failure | `MainScreen.test.tsx` | Error + retry |
 | `MainScreen` shows "What to do now" before badge | `MainScreen.test.tsx` | Level ≥ 3 order |
 | Language toggle changes all labels | `App.test.tsx` | EN/ES |
+
+> **M5b update.** See .kiro/specs/m5b-weather-home/design.md: the home screen is weather-first (location bar, current weather, featured alert with a recommendation stepper), "Update location" uses getCurrentPosition with maximumAge 0, and the Rambiku theme with a pausable scrolling background replaces the neutral Phase 1 look.

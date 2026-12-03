@@ -38,7 +38,7 @@ describe('useLocation', () => {
   })
 
   it('returns coordinates once the browser reports a position', () => {
-    mockGeolocation('ok', HERE)
+    mockGeolocation('ok', { coords: HERE })
     const { result } = renderHook(() => useLocation())
     expect(result.current.coords).toEqual(HERE)
     expect(result.current.permissionDenied).toBe(false)
@@ -61,21 +61,64 @@ describe('useLocation', () => {
   })
 
   it('stops watching on unmount', () => {
-    const geo = mockGeolocation('ok', HERE)
+    const geo = mockGeolocation('ok', { coords: HERE })
     const { unmount } = renderHook(() => useLocation())
     unmount()
     expect(geo.clearWatch).toHaveBeenCalledWith(1)
   })
 
   it('lets a manually selected city override the GPS position', () => {
-    mockGeolocation('ok', HERE)
+    mockGeolocation('ok', { coords: HERE })
     const { result } = renderHook(() => useLocation())
     act(() => result.current.selectManual({ lat: 25.77, lon: -80.19 }))
     expect(result.current.coords).toEqual({ lat: 25.77, lon: -80.19 })
     expect(result.current.isManual).toBe(true)
 
-    act(() => result.current.useGps())
+    act(() => result.current.requestFreshPosition())
     expect(result.current.coords).toEqual(HERE)
     expect(result.current.isManual).toBe(false)
+    expect(result.current.origin).toBe('gps')
+  })
+
+  it('reports origin and device accuracy', () => {
+    mockGeolocation('ok', { coords: HERE, accuracy: 38 })
+    const { result } = renderHook(() => useLocation())
+    expect(result.current.origin).toBe('gps')
+    expect(result.current.accuracyM).toBe(38)
+    act(() => result.current.selectManual({ lat: 25.77, lon: -80.19 }))
+    expect(result.current.origin).toBe('search')
+    expect(result.current.accuracyM).toBeNull()
+  })
+
+  it('asks the browser for a NEW position (maximumAge 0) and bumps the refresh nonce', () => {
+    const geo = mockGeolocation('ok', {
+      coords: HERE,
+      fresh: { lat: HERE.lat + 0.01, lon: HERE.lon, accuracy: 12 },
+    })
+    const { result } = renderHook(() => useLocation())
+    expect(result.current.refreshNonce).toBe(0)
+
+    act(() => result.current.requestFreshPosition())
+
+    expect(geo.getCurrentPosition).toHaveBeenCalledTimes(1)
+    expect(geo.getCurrentPosition.mock.calls[0][2]).toMatchObject({ maximumAge: 0 })
+    expect(result.current.coords).toEqual({ lat: HERE.lat + 0.01, lon: HERE.lon })
+    expect(result.current.accuracyM).toBe(12)
+    expect(result.current.refreshNonce).toBe(1)
+    expect(result.current.refreshError).toBeNull()
+  })
+
+  it.each([
+    [1, 'denied'],
+    [2, 'unavailable'],
+    [3, 'timeout'],
+  ] as const)('reports a failed fresh position (code %i) and keeps the current one', (code, kind) => {
+    mockGeolocation('ok', { coords: HERE, freshError: code })
+    const { result } = renderHook(() => useLocation())
+    act(() => result.current.requestFreshPosition())
+    expect(result.current.refreshError).toBe(kind)
+    expect(result.current.coords).toEqual(HERE)
+    expect(result.current.refreshNonce).toBe(0)
+    expect(result.current.refreshing).toBe(false)
   })
 })

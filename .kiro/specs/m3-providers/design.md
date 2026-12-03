@@ -280,3 +280,5 @@ Kind: `"official"`. Never apply `cap_estimated` (GDACS is official).
 - `area_name` = None.
 
 Cache key: `f"gdacs:{lat_r}:{lon_r}"`. TTL: 900 s.
+
+> **M5b update.** See .kiro/specs/m5b-weather-home/design.md: providers now report scope, distance_km, issued_at and nullable starts_at/ends_at; SENAMHI unknown values create no alert; SMN uses km distance with a 30 km limit; NWS alerts without timestamps are kept; Open-Meteo estimated titles follow "<Phenomenon>: <Intensity> (<metric>)"; estimated heat is "High temperatures".

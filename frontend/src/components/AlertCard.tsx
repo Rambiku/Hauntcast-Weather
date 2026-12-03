@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from '../hooks/useTranslation'
 import { LEVEL_META } from '../lib/levels'
-import { formatRelative } from '../lib/time'
+import { hazardName, periodText, scopeText } from '../lib/alertInfo'
 import type { HazardAlert } from '../types/api'
 import { HazardScene } from './HazardScene'
 import styles from './AlertCard.module.css'
@@ -27,9 +27,9 @@ export function AlertCard({ alert, country }: AlertCardProps) {
       className={styles.card}
       data-testid="alert-card"
     >
-      <HazardScene hazard={alert.hazard} level={alert.level} />
+      <HazardScene hazard={alert.hazard} level={alert.level} label={hazardName(alert, t)} />
       <div className={styles.body}>
-        <h3 className={styles.title}>{t(`hazard.${alert.hazard}`)}</h3>
+        <h3 className={styles.title}>{hazardName(alert, t)}</h3>
         <div className={styles.badges}>
           {/* Color + number + word: level is never conveyed by color alone. */}
           <span className={styles.pill} style={pillStyle}>
@@ -42,8 +42,9 @@ export function AlertCard({ alert, country }: AlertCardProps) {
           </span>
         </div>
         <p className={styles.meta}>
-          {t('alert.source', { source: alert.source })} · {formatRelative(alert.starts_at, lang)}
+          {t('alert.source', { source: alert.source })} · {periodText(alert, lang, t)}
         </p>
+        {scopeText(alert, t) && <p className={styles.meta}>{scopeText(alert, t)}</p>}
       </div>
     </Link>
   )

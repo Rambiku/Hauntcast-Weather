@@ -10,6 +10,8 @@ imported lazily inside _build_registry(), never at module scope, so that
 from __future__ import annotations
 
 import dataclasses
+import inspect
+import math
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
@@ -17,8 +19,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Protocol
 
 from apps.weather.constants import VALID_HAZARD_SLUGS
-from integrations.weather_providers.base import HazardAlert, ProviderResult
-from integrations.weather_providers.cache import round_coords
+from integrations.weather_providers.base import CurrentWeather, HazardAlert, ProviderResult
+from integrations.weather_providers.geo import point_key
 from services.risk_scale import MAX_LEVEL, MIN_LEVEL, UNKNOWN_LEVEL, cap_estimated
 
 __all__ = [
@@ -36,6 +38,7 @@ __all__ = [
     "sort_alerts",
     "compute_overall_level",
     "compute_alerts",
+    "get_current_weather",
     "get_registry",
     "reset_registry",
     "get_cached_response",
@@ -55,7 +58,7 @@ class Provider(Protocol):
 
     def covers(self, country_code: str) -> bool: ...
 
-    def fetch_alerts(self, lat: float, lon: float) -> ProviderResult: ...
+    def fetch_alerts(self, lat: float, lon: float, refresh: bool = False) -> ProviderResult: ...
 
 
 @dataclasses.dataclass
@@ -169,14 +172,30 @@ def select_providers(
 # Concurrent fetch with a global deadline (Requirement 7)
 # ---------------------------------------------------------------------------
 
-def _safe_fetch(provider: Provider, lat: float, lon: float) -> ProviderResult:
+def _accepts_refresh(func: Callable[..., Any]) -> bool:
+    """True when ``func`` can be called with a ``refresh`` keyword argument."""
+    try:
+        params = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return False
+    return "refresh" in params or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+    )
+
+
+def _safe_fetch(
+    provider: Provider, lat: float, lon: float, refresh: bool = False
+) -> ProviderResult:
     """Call provider.fetch_alerts, converting any exception to a failed result.
 
     Satisfies Requirement 8.4: a provider must never be allowed to raise
     into the engine, regardless of what WeatherProvider.fetch_alerts promises.
     """
     try:
-        result = provider.fetch_alerts(lat, lon)
+        if refresh and _accepts_refresh(provider.fetch_alerts):
+            result = provider.fetch_alerts(lat, lon, refresh=True)
+        else:
+            result = provider.fetch_alerts(lat, lon)
     except Exception as exc:  # noqa: BLE001 - provider code, must not propagate
         return ProviderResult(source=provider.name, ok=False, alerts=[], error=str(exc))
 
@@ -208,6 +227,7 @@ def fetch_all(
     lat: float,
     lon: float,
     deadline_seconds: float | None = None,
+    refresh: bool = False,
 ) -> dict[str, ProviderResult]:
     """Call fetch_alerts on every provider concurrently, bounded by a deadline.
 
@@ -229,7 +249,7 @@ def fetch_all(
     timeout = GLOBAL_DEADLINE_SECONDS if deadline_seconds is None else deadline_seconds
     executor = ThreadPoolExecutor(max_workers=len(providers))
     future_to_provider: dict[Future, Provider] = {
-        executor.submit(_safe_fetch, provider, lat, lon): provider for provider in providers
+        executor.submit(_safe_fetch, provider, lat, lon, refresh): provider for provider in providers
     }
 
     done, not_done = wait(future_to_provider.keys(), timeout=timeout)
@@ -269,8 +289,9 @@ def _is_malformed(alert: object) -> bool:
     BEFORE the `in VALID_HAZARD_SLUGS` test, because that test hashes the
     value and an unhashable one (a list) would raise TypeError (9.12).
     `kind` is compared against a tuple, which uses equality and does not
-    require hashability. `id`, `source` and `starts_at` must be str because
-    dedupe/sort_alerts compare them.
+    require hashability. `id` and `source` must be str because
+    dedupe/sort_alerts compare them. `starts_at` is None ("not stated by the
+    source") or a str.
     """
     if not isinstance(alert, HazardAlert):
         return True
@@ -281,7 +302,7 @@ def _is_malformed(alert: object) -> bool:
         or alert.kind not in ("official", "estimated")
         or not isinstance(alert.id, str)
         or not isinstance(alert.source, str)
-        or not isinstance(alert.starts_at, str)
+        or not (alert.starts_at is None or isinstance(alert.starts_at, str))
     )
 
 
@@ -404,18 +425,64 @@ def dedupe(alerts: list[HazardAlert]) -> list[HazardAlert]:
     return list(best.values())
 
 
-def sort_alerts(alerts: list[HazardAlert]) -> list[HazardAlert]:
-    """Order by level desc, official first, starts_at, source, id, then total key.
+def _known_probability(alert: HazardAlert) -> float | None:
+    """The source-supplied probability when it is a valid 0-100 number, else None."""
+    p = getattr(alert, "probability_percent", None)
+    if isinstance(p, bool) or not isinstance(p, (int, float)):
+        return None
+    if not math.isfinite(p) or not 0 <= p <= 100:
+        return None
+    return float(p)
 
-    The key is total: after (source, id), which is unique after dedupe, the
-    _total_key resolves any remaining tie, so the output does not depend on
-    input order (Requirement 11.6, 11.7).
+
+def _proximity(alert: HazardAlert, now: datetime) -> tuple[int, float]:
+    """Temporal proximity rank: active now (0), upcoming by seconds to start (1), unknown (2).
+
+    Active means ``starts_at <= now`` and (no ``ends_at`` or ``now < ends_at``).
+    An alert without a parseable ``starts_at`` is unknown and sorts last.
     """
-    return sorted(
-        alerts,
-        key=lambda a: (-a.level, a.kind != "official", a.starts_at, a.source, a.id, _total_key(a)),
+    starts = _parse_utc(getattr(alert, "starts_at", None))
+    if starts is None:
+        return (2, 0.0)
+    if starts > now:
+        return (1, (starts - now).total_seconds())
+    ends = _parse_utc(getattr(alert, "ends_at", None))
+    if ends is None or now < ends:
+        return (0, 0.0)
+    return (2, 0.0)  # started and already ended: no useful proximity
+
+
+def _priority_key(alert: HazardAlert, now: datetime) -> tuple:
+    probability = _known_probability(alert)
+    starts_at = alert.starts_at if isinstance(alert.starts_at, str) else None
+    return (
+        -alert.level,
+        alert.kind != "official",
+        (0, -probability) if probability is not None else (1, 0.0),
+        _proximity(alert, now),
+        (starts_at is None, starts_at or ""),
+        alert.source,
+        alert.id,
+        _total_key(alert),
     )
 
+
+def sort_alerts(alerts: list[HazardAlert], now: datetime | None = None) -> list[HazardAlert]:
+    """Order alerts by the M5b priority rule (design section 2).
+
+    1. higher level first; 2. official before estimated; 3. known
+    ``probability_percent`` before unknown, higher first (never derived from
+    the level); 4. temporal proximity (active now, then soonest upcoming,
+    unknown last); 5. ``starts_at`` (None last), source, id and the total key.
+
+    ``now`` is a parameter so the order is reproducible; it defaults to the
+    current UTC time. The key is total, so the output does not depend on the
+    input order. ``alerts[0]`` is the featured alert shown by the frontend.
+    """
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return sorted(alerts, key=lambda a: _priority_key(a, now))
 
 # ---------------------------------------------------------------------------
 # Overall level (Requirement 12)
@@ -455,6 +522,7 @@ def compute_alerts(
     providers: dict[str, Provider] | None = None,
     now: datetime | None = None,
     deadline_seconds: float | None = None,
+    refresh: bool = False,
 ) -> AlertsResult:
     """Run the full alerts pipeline for one request and return the result.
 
@@ -465,12 +533,14 @@ def compute_alerts(
             current UTC time.
         deadline_seconds: injection point for the global deadline; None uses
             GLOBAL_DEADLINE_SECONDS (read at call time, so it is patchable).
+        refresh: when True, providers whose ``fetch_alerts`` accepts a
+            ``refresh`` argument are asked to bypass their own caches.
     """
     registry = get_registry(providers)
     now = now or datetime.now(timezone.utc)
 
     consulted, selection_failures = select_providers(country_code, registry)
-    raw_results = fetch_all(consulted, lat, lon, deadline_seconds)
+    raw_results = fetch_all(consulted, lat, lon, deadline_seconds, refresh)
 
     # Provider_Status only (including covers() failures); auxiliary statuses
     # are added later by the view and never reach compute_overall_level (12.6).
@@ -499,10 +569,62 @@ def compute_alerts(
     active = drop_expired(all_valid, now)
     capped = apply_estimated_cap(active)
     deduped = dedupe(capped)
-    final_alerts = sort_alerts(deduped)
+    final_alerts = sort_alerts(deduped, now)
     overall_level = compute_overall_level(final_alerts, statuses)
 
     return AlertsResult(alerts=final_alerts, sources_status=statuses, overall_level=overall_level)
+
+
+# ---------------------------------------------------------------------------
+# Current weather (M5b)
+# ---------------------------------------------------------------------------
+
+def get_current_weather(
+    lat: float,
+    lon: float,
+    providers: dict[str, Provider] | None = None,
+    refresh: bool = False,
+) -> CurrentWeather:
+    """Current weather from the first provider that answers with status "ok".
+
+    Providers are tried in registry order (a local official source would go
+    first; today only Open-Meteo implements ``fetch_current_weather``). Never
+    raises. When nobody answers, the result has ``status="unavailable"`` and an
+    ``error``: a failed lookup is explicit and never looks like calm weather.
+    A weather failure has no effect on the overall risk level.
+    """
+    errors: list[str] = []
+    last_source = "none"
+    try:
+        registry = get_registry(providers)
+        candidates = [
+            p for p in registry.values() if callable(getattr(p, "fetch_current_weather", None))
+        ]
+    except Exception as exc:  # noqa: BLE001
+        return CurrentWeather(status="unavailable", source=last_source, error=str(exc))
+
+    for provider in candidates:
+        name = str(getattr(provider, "name", "unknown"))
+        last_source = name
+        try:
+            func = provider.fetch_current_weather  # type: ignore[attr-defined]
+            if refresh and _accepts_refresh(func):
+                result = func(lat, lon, refresh=True)
+            else:
+                result = func(lat, lon)
+        except Exception as exc:  # noqa: BLE001 - provider code, must not propagate
+            errors.append(f"{name}: {exc}")
+            continue
+        if not isinstance(result, CurrentWeather):
+            errors.append(f"{name}: invalid result type {type(result).__name__}")
+            continue
+        if result.status == "ok":
+            return result
+        errors.append(f"{name}: {result.error or 'unavailable'}")
+
+    if not candidates:
+        errors.append("no current-weather source available")
+    return CurrentWeather(status="unavailable", source=last_source, error="; ".join(errors))
 
 
 # ---------------------------------------------------------------------------
@@ -513,18 +635,28 @@ _response_cache: dict[str, dict[str, Any]] = {}
 
 
 def _response_cache_key(lat: float, lon: float) -> str:
-    r_lat, r_lon = round_coords(lat, lon)
-    return f"risk:{r_lat}:{r_lon}"
+    """Key for (almost) the exact point: 4 decimals, about 11 m.
+
+    The assembled response contains point-level alerts, so it is never reused
+    for another coordinate (M5b R8.2). Place names use a coarser, separate cell.
+    """
+    return f"risk:{point_key(lat, lon, 4)}"
 
 
-def get_cached_response(lat: float, lon: float) -> dict[str, Any] | None:
+def get_cached_response(
+    lat: float, lon: float, refresh: bool = False
+) -> dict[str, Any] | None:
     """Return a cached /risk payload for this Coordinate_Key, or None.
 
+    ``refresh=True`` skips the read (the caller then stores the new response).
+
     None is returned both on a true miss and on an expired entry; expired
-    entries are evicted eagerly. Uses round_coords from
-    integrations.weather_providers.cache (import-safe, no Django) rather
-    than apps.locations.cache, to keep services/ free of an apps/ dependency.
+    entries are evicted eagerly. Uses point_key from
+    integrations.weather_providers.geo (import-safe, no Django) to keep
+    services/ free of an apps/ dependency.
     """
+    if refresh:
+        return None
     key = _response_cache_key(lat, lon)
     entry = _response_cache.get(key)
     if entry is None:

@@ -1,20 +1,35 @@
 # integrations/weather_providers/open_meteo.py
-"""Open-Meteo weather provider — global estimated-level hazard alerts.
+"""Open-Meteo weather provider: global *estimated* hazard alerts and current weather.
 
-Fetches hourly forecast data for the next 24 hours and maps the worst
-observed value for each variable to a Skull Scale level.  All levels go
-through ``cap_estimated`` and are therefore capped at 3.
+Algorithm (see .kiro/specs/m5b-weather-home/design.md, section 5):
+
+- One request with ``timeformat=unixtime`` returns ``current``, ``hourly`` and
+  ``daily`` blocks. The parsed forecast is cached per 0.01 degree cell (the
+  model grid is about 11 km, so the cell only avoids repeated calls for almost
+  the same place; alerts are reported with ``scope="area"``).
+- Every hourly sample is tied to its hour. Only samples whose interval is still
+  in the future are evaluated. ``precipitation``, ``snowfall`` and
+  ``wind_gusts_10m`` are "preceding hour" values (interval ``[T-1h, T]``); the
+  other variables are instants (interval ``[T, T+1h)``).
+- Rain and flood look 72 h ahead, every other hazard 24 h.
+- Flood = maximum precipitation sum over 6 REAL consecutive hours. A window
+  with a missing value or a time gap is skipped; missing values are never
+  dropped and the rest summed.
+- Thresholds are those of .kiro/specs/m3-providers/design.md (unchanged).
+  Estimated levels are capped at 3 (``cap_estimated``).
 """
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Any
+import dataclasses
+import math
+from datetime import datetime, timezone
+from typing import Any, Callable
 
 import httpx
 
-from integrations.weather_providers.base import HazardAlert, ProviderResult
-from integrations.weather_providers.cache import TTLCache, round_coords
+from integrations.weather_providers.base import CurrentWeather, HazardAlert, ProviderResult
+from integrations.weather_providers.cache import TTLCache
+from integrations.weather_providers.geo import cell_key, haversine_km
 from services.risk_scale import cap_estimated
 
 # ---------------------------------------------------------------------------
@@ -22,24 +37,39 @@ from services.risk_scale import cap_estimated
 # ---------------------------------------------------------------------------
 
 _BASE_URL = "https://api.open-meteo.com/v1/forecast"
+_SOURCE = "open_meteo"
+_TIMEOUT = httpx.Timeout(10.0)
+_CELL_DEG = 0.01
+_RESOLUTION_KM = 11.0
+_CACHE_TTL_SECONDS = 900
+_HOUR = 3600
+
+_CURRENT_VARS = (
+    "temperature_2m,apparent_temperature,relative_humidity_2m,"
+    "weather_code,wind_speed_10m,wind_gusts_10m,is_day"
+)
 _HOURLY_VARS = (
-    "precipitation,weather_code,wind_gusts_10m,"
+    "precipitation,precipitation_probability,weather_code,wind_gusts_10m,"
     "temperature_2m,uv_index,snowfall,visibility"
 )
-_REQUIRED_HOURLY_KEYS = {
+_DAILY_VARS = "temperature_2m_max,temperature_2m_min"
+
+# Hourly arrays that must be present for the response to be usable.
+_REQUIRED_HOURLY_KEYS = (
     "precipitation", "weather_code", "wind_gusts_10m",
     "temperature_2m", "uv_index", "snowfall", "visibility",
-}
-_TIMEOUT = httpx.Timeout(10.0)
-_SOURCE = "open_meteo"
+)
+_OPTIONAL_HOURLY_KEYS = ("precipitation_probability",)
+
+_INTENSITY_BY_LEVEL = {1: "moderate", 2: "high", 3: "extreme"}
 
 
 # ---------------------------------------------------------------------------
-# Threshold helpers
+# Threshold helpers (unchanged from the M3 spec)
 # ---------------------------------------------------------------------------
 
 def _precip_level(mm_per_h: float) -> int:
-    """Map precipitation (mm/h) to a raw Skull Scale level (1–3)."""
+    """Map precipitation (mm/h) to a raw Skull Scale level (0-3)."""
     if mm_per_h >= 30:
         return 3
     if mm_per_h >= 15:
@@ -141,218 +171,447 @@ def _flood_level_from_sum(mm_6h: float) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Parsing helpers
+# Time and number helpers
 # ---------------------------------------------------------------------------
-
-def _safe_values(hourly: dict[str, Any], key: str) -> list[float]:
-    """Return a list of numeric values from hourly[key], skipping None."""
-    raw = hourly.get(key, []) or []
-    return [v for v in raw if isinstance(v, (int, float)) and v is not None]
-
-
-def _six_hour_sums(values: list[float]) -> list[float]:
-    """Slide a 6-hour window over hourly values and return window sums."""
-    sums: list[float] = []
-    for i in range(len(values) - 5):
-        sums.append(sum(values[i : i + 6]))
-    return sums
-
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _iso(dt: datetime) -> str:
-    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+def _iso_ts(ts: int | float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _make_alert(
-    slug: str,
-    level: int,
-    title: str,
-    description: str,
-    starts_at: str,
-    ends_at: str,
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_real(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _finite_or_none(value: object) -> float | None:
+    """Return ``value`` as a finite float, or None for None/bool/other/nan/inf."""
+    if not _is_real(value):
+        return None
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _fmt(value: float) -> str:
+    """Compact number: at most 2 decimals, no trailing zeros."""
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def _code_or_none(value: float | None) -> int | None:
+    """A WMO code is an integral number; anything else counts as missing."""
+    if value is None or not float(value).is_integer():
+        return None
+    return int(value)
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+@dataclasses.dataclass
+class _Forecast:
+    """A structurally validated Open-Meteo response."""
+
+    times: list[int]                              # UTC epoch seconds, strictly increasing
+    series: dict[str, list[float | None]]         # hourly arrays aligned with ``times``
+    current: Any                                  # raw ``current`` block (validated at use)
+    daily: Any                                    # raw ``daily`` block (validated at use)
+    grid_lat: float | None
+    grid_lon: float | None
+
+
+def _clean_series(name: str, raw: object, expected_len: int) -> list[float | None]:
+    if not isinstance(raw, list):
+        raise ValueError(f"hourly '{name}' is not a list")
+    if len(raw) != expected_len:
+        raise ValueError(f"hourly '{name}' has {len(raw)} values for {expected_len} hours")
+    cleaned: list[float | None] = []
+    for value in raw:
+        if value is None:
+            cleaned.append(None)
+        elif _is_real(value):
+            cleaned.append(_finite_or_none(value))  # nan/inf/overflow -> missing
+        else:
+            raise ValueError(f"hourly '{name}' contains a non-numeric value")
+    return cleaned
+
+
+def _parse_forecast(data: object) -> _Forecast:
+    """Validate the structure of a response. Raises ValueError on any problem."""
+    if not isinstance(data, dict):
+        raise ValueError("Response is not a JSON object")
+    hourly = data.get("hourly")
+    if not isinstance(hourly, dict):
+        raise ValueError("Response missing 'hourly' object")
+    times = hourly.get("time")
+    if not isinstance(times, list) or not times:
+        raise ValueError("hourly 'time' is missing or empty")
+    if not all(_is_int(t) for t in times):
+        raise ValueError("hourly 'time' must contain integer unix timestamps")
+    if any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError("hourly 'time' is not strictly increasing")
+    missing = [k for k in _REQUIRED_HOURLY_KEYS if k not in hourly]
+    if missing:
+        raise ValueError(f"Response missing hourly variables: {', '.join(sorted(missing))}")
+
+    series: dict[str, list[float | None]] = {}
+    for key in _REQUIRED_HOURLY_KEYS:
+        series[key] = _clean_series(key, hourly[key], len(times))
+    for key in _OPTIONAL_HOURLY_KEYS:
+        if key in hourly:
+            series[key] = _clean_series(key, hourly[key], len(times))
+
+    return _Forecast(
+        times=list(times),
+        series=series,
+        current=data.get("current"),
+        daily=data.get("daily"),
+        grid_lat=_finite_or_none(data.get("latitude")),
+        grid_lon=_finite_or_none(data.get("longitude")),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sample windows
+# ---------------------------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class _Sample:
+    idx: int                 # index in the response arrays
+    t: int                   # hour stamp (epoch seconds)
+    value: float | None
+
+
+def _interval(t: int, preceding: bool) -> tuple[int, int]:
+    """Time interval a sample describes: preceding-hour value or instant."""
+    return (t - _HOUR, t) if preceding else (t, t + _HOUR)
+
+
+def _window_samples(
+    fc: _Forecast, var: str, preceding: bool, horizon_h: int, now_ts: int,
+    coerce: Callable[[float | None], float | None] | None = None,
+) -> list[_Sample]:
+    """Samples whose interval ends after ``now`` and starts within the horizon."""
+    values = fc.series[var]
+    limit = now_ts + horizon_h * _HOUR
+    out: list[_Sample] = []
+    for idx, t in enumerate(fc.times):
+        start, end = _interval(t, preceding)
+        if end > now_ts and start < limit:
+            value = values[idx]
+            if coerce is not None:
+                value = coerce(value)
+            out.append(_Sample(idx, t, value))
+    return out
+
+
+def _consecutive(a: _Sample, b: _Sample) -> bool:
+    return b.t - a.t == _HOUR
+
+
+# ---------------------------------------------------------------------------
+# Hazard evaluation
+# ---------------------------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class _HazardSpec:
+    slug: str
+    phenomenon: str
+    var: str
+    preceding: bool
+    horizon_h: int
+    level_fn: Callable[[float], int]
+    worst: str                                   # "max" or "min": which end is dangerous
+    metric: Callable[[float], str]               # short metric text used in the title
+    detail: Callable[[float], str]               # sentence fragment used in the description
+    coerce: Callable[[float | None], float | None] | None = None
+
+
+def _code_spec(slug: str, phenomenon: str, level_fn: Callable[[int], int], noun: str) -> _HazardSpec:
+    return _HazardSpec(
+        slug=slug, phenomenon=phenomenon, var="weather_code", preceding=False, horizon_h=24,
+        level_fn=lambda v: level_fn(int(v)), worst="max",
+        metric=lambda v: f"WMO code {int(v)}",
+        detail=lambda v: f"{noun} (WMO weather code {int(v)})",
+        coerce=lambda v: None if _code_or_none(v) is None else float(_code_or_none(v)),
+    )
+
+
+_SPECS: tuple[_HazardSpec, ...] = (
+    _HazardSpec(
+        "lluvia_intensa", "Heavy rain", "precipitation", True, 72, _precip_level, "max",
+        lambda v: f"{_fmt(v)} mm/h", lambda v: f"Hourly precipitation of {_fmt(v)} mm/h",
+    ),
+    _code_spec("tormenta_electrica", "Thunderstorm", _weather_code_thunderstorm_level,
+               "Thunderstorm conditions"),
+    _code_spec("granizo", "Hail", _weather_code_hail_level, "Hail possible"),
+    _HazardSpec(
+        "viento_fuerte", "Strong winds", "wind_gusts_10m", True, 24, _wind_level, "max",
+        lambda v: f"gusts {_fmt(v)} km/h", lambda v: f"Wind gusts of {_fmt(v)} km/h",
+    ),
+    _HazardSpec(
+        "helada", "Frost", "temperature_2m", False, 24, _frost_level, "min",
+        lambda v: f"min {_fmt(v)} °C", lambda v: f"Air temperature of {_fmt(v)} °C",
+    ),
+    _HazardSpec(
+        "ola_calor", "High temperatures", "temperature_2m", False, 24, _heat_level, "max",
+        lambda v: f"max {_fmt(v)} °C", lambda v: f"Air temperature of {_fmt(v)} °C",
+    ),
+    _HazardSpec(
+        "radiacion_uv", "UV radiation", "uv_index", False, 24, _uv_level, "max",
+        lambda v: f"index {_fmt(v)}", lambda v: f"UV index of {_fmt(v)}",
+    ),
+    _HazardSpec(
+        "nevada", "Snowfall", "snowfall", True, 24, _snow_level, "max",
+        lambda v: f"{_fmt(v)} cm/h", lambda v: f"Snowfall of {_fmt(v)} cm/h",
+    ),
+    _HazardSpec(
+        "niebla", "Dense fog", "visibility", False, 24, _fog_level, "min",
+        lambda v: f"visibility {_fmt(v)} m", lambda v: f"Visibility of {_fmt(v)} m",
+    ),
+)
+
+
+def _probability(fc: _Forecast, indices: list[int]) -> float | None:
+    """Maximum source-supplied precipitation probability over ``indices``, else None."""
+    values = fc.series.get("precipitation_probability")
+    if values is None:
+        return None
+    usable = [values[i] for i in indices if values[i] is not None and 0 <= values[i] <= 100]
+    return max(usable) if usable else None
+
+
+def _build_alert(
+    *, slug: str, phenomenon: str, level: int, metric: str, description: str,
+    peak: tuple[int, int], run: tuple[int, int], peak_epoch: int,
+    probability: float | None,
 ) -> HazardAlert:
+    intensity = _INTENSITY_BY_LEVEL[level]
     return HazardAlert(
-        id=f"{_SOURCE}-{slug}-{uuid.uuid4().hex[:8]}",
+        id=f"{_SOURCE}-{slug}-{peak_epoch}",
         hazard=slug,
         level=level,
         kind="estimated",
         source=_SOURCE,
-        title=title,
+        title=f"{phenomenon}: {intensity.capitalize()} ({metric})",
         description=description,
         official_recommendation=None,
         area_name=None,
-        starts_at=starts_at,
-        ends_at=ends_at,
+        starts_at=_iso_ts(run[0]),
+        ends_at=_iso_ts(run[1]),
         source_url=_BASE_URL,
+        peak_starts_at=_iso_ts(peak[0]),
+        peak_ends_at=_iso_ts(peak[1]),
+        probability_percent=probability,
+        probability_basis="precipitation" if probability is not None else None,
+        intensity=intensity,
+        scope="area",
+        resolution_km=_RESOLUTION_KM,
     )
 
 
-def _validate_response(data: dict[str, Any]) -> str | None:
-    """Return an error string if the response is missing required keys, else None."""
-    if not isinstance(data, dict):
-        return "Response is not a JSON object"
-    hourly = data.get("hourly")
-    if not isinstance(hourly, dict):
-        return "Response missing 'hourly' object"
-    missing = _REQUIRED_HOURLY_KEYS - hourly.keys()
-    if missing:
-        return f"Response missing hourly variables: {', '.join(sorted(missing))}"
-    return None
+def _evaluate_sample_hazard(
+    fc: _Forecast, spec: _HazardSpec, now_ts: int
+) -> tuple[HazardAlert | None, str | None]:
+    """Evaluate one per-sample hazard. Returns (alert or None, issue or None)."""
+    samples = _window_samples(fc, spec.var, spec.preceding, spec.horizon_h, now_ts, spec.coerce)
+    if not any(s.value is not None for s in samples):
+        return None, f"{spec.slug}: no usable '{spec.var}' values in the next {spec.horizon_h} h"
+
+    levels: list[int | None] = [
+        None if s.value is None else spec.level_fn(s.value) for s in samples
+    ]
+
+    def extremity(pos: int) -> tuple[int, float]:
+        value = samples[pos].value
+        assert value is not None
+        return (levels[pos] or 0, value if spec.worst == "max" else -value)
+
+    positions = [p for p, s in enumerate(samples) if s.value is not None]
+    peak_pos = max(positions, key=lambda p: (extremity(p), -p))   # earliest on ties
+    peak_level = cap_estimated(levels[peak_pos])
+    if peak_level < 1:
+        return None, None
+
+    # Contiguous run of REAL consecutive hours with level >= 1 around the peak.
+    lo = hi = peak_pos
+    while lo > 0 and (levels[lo - 1] or 0) >= 1 and _consecutive(samples[lo - 1], samples[lo]):
+        lo -= 1
+    while (
+        hi + 1 < len(samples)
+        and (levels[hi + 1] or 0) >= 1
+        and _consecutive(samples[hi], samples[hi + 1])
+    ):
+        hi += 1
+
+    peak_sample = samples[peak_pos]
+    peak_value = peak_sample.value
+    assert peak_value is not None
+    run_start = _interval(samples[lo].t, spec.preceding)[0]
+    run_end = _interval(samples[hi].t, spec.preceding)[1]
+    peak_iv = _interval(peak_sample.t, spec.preceding)
+
+    description = (
+        f"Forecast peak: {spec.detail(peak_value)}, between {_iso_ts(peak_iv[0])} and "
+        f"{_iso_ts(peak_iv[1])} (modelled grid of about {_fmt(_RESOLUTION_KM)} km)."
+    )
+    if spec.slug == "ola_calor":
+        hours = hi - lo + 1
+        description += (
+            f" Temperature stays at or above 36 °C for {hours} consecutive "
+            f"hour{'s' if hours != 1 else ''} around the peak."
+        )
+    probability = (
+        _probability(fc, [peak_sample.idx]) if spec.slug == "lluvia_intensa" else None
+    )
+    alert = _build_alert(
+        slug=spec.slug, phenomenon=spec.phenomenon, level=peak_level,
+        metric=spec.metric(peak_value), description=description,
+        peak=peak_iv, run=(run_start, run_end), peak_epoch=peak_sample.t,
+        probability=probability,
+    )
+    return alert, None
+
+
+def _evaluate_flood(fc: _Forecast, now_ts: int) -> tuple[HazardAlert | None, str | None]:
+    """Maximum 6-hour precipitation sum over real consecutive hours (72 h horizon)."""
+    samples = _window_samples(fc, "precipitation", True, 72, now_ts)
+    windows: dict[int, tuple[float, int]] = {}      # start position -> (sum, level)
+    for p in range(len(samples) - 5):
+        chunk = samples[p:p + 6]
+        if any(s.value is None for s in chunk):
+            continue
+        if not all(_consecutive(a, b) for a, b in zip(chunk, chunk[1:])):
+            continue
+        total = round(sum(s.value for s in chunk if s.value is not None), 6)
+        windows[p] = (total, _flood_level_from_sum(total))
+    if not windows:
+        return None, "inundacion: no complete 6-hour precipitation window in the next 72 h"
+
+    peak_p = max(windows, key=lambda p: (windows[p][0], -p))
+    peak_sum, raw_level = windows[peak_p]
+    level = cap_estimated(raw_level)
+    if level < 1:
+        return None, None
+
+    lo = hi = peak_p
+    while windows.get(lo - 1, (0.0, 0))[1] >= 1:
+        lo -= 1
+    while windows.get(hi + 1, (0.0, 0))[1] >= 1:
+        hi += 1
+
+    peak_iv = (samples[peak_p].t - _HOUR, samples[peak_p + 5].t)
+    run = (samples[lo].t - _HOUR, samples[hi + 5].t)
+    probability = _probability(fc, [s.idx for s in samples[peak_p:peak_p + 6]])
+    description = (
+        f"Forecast peak: accumulated precipitation of {_fmt(peak_sum)} mm over 6 consecutive "
+        f"hours, between {_iso_ts(peak_iv[0])} and {_iso_ts(peak_iv[1])} "
+        f"(modelled grid of about {_fmt(_RESOLUTION_KM)} km)."
+    )
+    alert = _build_alert(
+        slug="inundacion", phenomenon="Flood risk", level=level,
+        metric=f"{_fmt(peak_sum)} mm/6h", description=description,
+        peak=peak_iv, run=run, peak_epoch=samples[peak_p].t, probability=probability,
+    )
+    return alert, None
+
+
+def _evaluate_forecast(fc: _Forecast, now_ts: int) -> tuple[list[HazardAlert], list[str]]:
+    alerts: list[HazardAlert] = []
+    issues: list[str] = []
+    for spec in _SPECS:
+        alert, issue = _evaluate_sample_hazard(fc, spec, now_ts)
+        if alert is not None:
+            alerts.append(alert)
+        if issue is not None:
+            issues.append(issue)
+    flood, flood_issue = _evaluate_flood(fc, now_ts)
+    if flood is not None:
+        alerts.append(flood)
+    if flood_issue is not None:
+        issues.append(flood_issue)
+    return alerts, issues
 
 
 def parse_open_meteo_response(
-    data: dict[str, Any], lat: float, lon: float
+    data: dict[str, Any], lat: float = 0.0, lon: float = 0.0,  # noqa: ARG001
+    now: datetime | None = None,
 ) -> list[HazardAlert]:
-    """Parse an Open-Meteo hourly JSON response into HazardAlerts.
+    """Pure helper: alerts for a response dict (``timeformat=unixtime``).
 
-    This function is intentionally pure (no I/O) so it can be tested and
-    targeted by Hypothesis independently of network calls.
-
-    Raises ValueError if the response is structurally invalid; the caller
-    (fetch_alerts) wraps this in its exception handler.
+    Raises ValueError if the response is structurally invalid. Variables with
+    no usable value are simply skipped here; ``fetch_alerts`` reports them.
     """
-    validation_error = _validate_response(data)
-    if validation_error:
-        raise ValueError(validation_error)
+    fc = _parse_forecast(data)
+    now_ts = int((now or _now_utc()).timestamp())
+    return _evaluate_forecast(fc, now_ts)[0]
 
-    hourly = data["hourly"]
-    now = _now_utc()
-    starts_at = _iso(now)
-    ends_at = _iso(now + timedelta(hours=24))
 
-    alerts: list[HazardAlert] = []
+# ---------------------------------------------------------------------------
+# Current weather
+# ---------------------------------------------------------------------------
 
-    def _emit(slug: str, raw_level: int, title: str, desc: str) -> None:
-        level = cap_estimated(raw_level)
-        if level > 0:
-            alerts.append(_make_alert(slug, level, title, desc, starts_at, ends_at))
+def _build_current(fc: _Forecast, lat: float, lon: float, now_ts: int) -> CurrentWeather:
+    cur = fc.current
+    if not isinstance(cur, dict):
+        return CurrentWeather(status="unavailable", source=_SOURCE,
+                              error="Response has no 'current' block")
+    temperature = _finite_or_none(cur.get("temperature_2m"))
+    if temperature is None:
+        return CurrentWeather(status="unavailable", source=_SOURCE,
+                              error="Current temperature not provided by the source")
 
-    # --- lluvia_intensa (precipitation mm/h) --------------------------------
-    precip_vals = _safe_values(hourly, "precipitation")
-    if precip_vals:
-        worst = max(precip_vals)
-        _emit(
-            "lluvia_intensa",
-            _precip_level(worst),
-            f"Heavy rain ({worst:.1f} mm/h)",
-            f"Maximum hourly precipitation of {worst:.1f} mm/h expected in the next 24 hours.",
-        )
+    observed = cur.get("time")
+    is_day_raw = cur.get("is_day")
+    code = _finite_or_none(cur.get("weather_code"))
 
-    # --- tormenta_electrica / granizo (weather_code) ------------------------
-    # Each code is evaluated independently; we take the worst level across
-    # all codes in the 24-h window rather than using the numerically highest
-    # code (e.g. code 63 > 61 numerically, but neither is a thunderstorm).
-    code_vals_raw = hourly.get("weather_code", []) or []
-    int_codes = [
-        int(v)
-        for v in code_vals_raw
-        if isinstance(v, (int, float)) and v is not None
-    ]
-    if int_codes:
-        worst_storm_lvl = max(_weather_code_thunderstorm_level(c) for c in int_codes)
-        worst_hail_lvl = max(_weather_code_hail_level(c) for c in int_codes)
+    temp_max = temp_min = None
+    daily = fc.daily
+    if isinstance(daily, dict) and isinstance(daily.get("time"), list):
+        days = daily["time"]
+        maxes, mins = daily.get("temperature_2m_max"), daily.get("temperature_2m_min")
+        for i, day_start in enumerate(days):
+            if not _is_int(day_start):
+                continue
+            nxt = days[i + 1] if i + 1 < len(days) and _is_int(days[i + 1]) else day_start + 24 * _HOUR
+            if day_start <= now_ts < nxt:
+                if isinstance(maxes, list) and i < len(maxes):
+                    temp_max = _finite_or_none(maxes[i])
+                if isinstance(mins, list) and i < len(mins):
+                    temp_min = _finite_or_none(mins[i])
+                break
 
-        # Report which code drove the worst level (for the alert title/desc).
-        storm_driver = max(
-            (c for c in int_codes if _weather_code_thunderstorm_level(c) == worst_storm_lvl),
-            default=int_codes[0],
-        )
-        hail_driver = max(
-            (c for c in int_codes if _weather_code_hail_level(c) == worst_hail_lvl),
-            default=int_codes[0],
-        )
+    grid_distance = None
+    if fc.grid_lat is not None and fc.grid_lon is not None:
+        grid_distance = round(haversine_km(lat, lon, fc.grid_lat, fc.grid_lon), 1)
 
-        _emit(
-            "tormenta_electrica",
-            worst_storm_lvl,
-            f"Thunderstorm (WMO code {storm_driver})",
-            f"Thunderstorm conditions (WMO code {storm_driver}) expected.",
-        )
-        _emit(
-            "granizo",
-            worst_hail_lvl,
-            f"Hail risk (WMO code {hail_driver})",
-            f"Hail possible (WMO code {hail_driver}).",
-        )
-
-    # --- viento_fuerte (wind_gusts_10m km/h) --------------------------------
-    wind_vals = _safe_values(hourly, "wind_gusts_10m")
-    if wind_vals:
-        worst = max(wind_vals)
-        _emit(
-            "viento_fuerte",
-            _wind_level(worst),
-            f"Strong winds (gusts {worst:.0f} km/h)",
-            f"Wind gusts up to {worst:.0f} km/h expected in the next 24 hours.",
-        )
-
-    # --- helada / ola_calor (temperature_2m °C) -----------------------------
-    temp_vals = _safe_values(hourly, "temperature_2m")
-    if temp_vals:
-        min_temp = min(temp_vals)
-        max_temp = max(temp_vals)
-        _emit(
-            "helada",
-            _frost_level(min_temp),
-            f"Frost risk (min {min_temp:.1f} °C)",
-            f"Minimum temperature of {min_temp:.1f} °C expected.",
-        )
-        _emit(
-            "ola_calor",
-            _heat_level(max_temp),
-            f"Heat wave (max {max_temp:.1f} °C)",
-            f"Maximum temperature of {max_temp:.1f} °C expected.",
-        )
-
-    # --- radiacion_uv (uv_index) --------------------------------------------
-    uv_vals = _safe_values(hourly, "uv_index")
-    if uv_vals:
-        worst = max(uv_vals)
-        _emit(
-            "radiacion_uv",
-            _uv_level(worst),
-            f"Extreme UV radiation (index {worst:.1f})",
-            f"UV index reaching {worst:.1f} expected.",
-        )
-
-    # --- nevada (snowfall cm/h) ---------------------------------------------
-    snow_vals = _safe_values(hourly, "snowfall")
-    if snow_vals:
-        worst = max(snow_vals)
-        _emit(
-            "nevada",
-            _snow_level(worst),
-            f"Snowfall ({worst:.1f} cm/h)",
-            f"Snowfall up to {worst:.1f} cm/h expected.",
-        )
-
-    # --- niebla (visibility m) ----------------------------------------------
-    vis_vals = _safe_values(hourly, "visibility")
-    if vis_vals:
-        worst = min(vis_vals)  # lower is worse
-        _emit(
-            "niebla",
-            _fog_level(worst),
-            f"Dense fog (visibility {worst:.0f} m)",
-            f"Visibility dropping to {worst:.0f} m expected.",
-        )
-
-    # --- inundacion (6-h precipitation sum mm) ------------------------------
-    if precip_vals:
-        sums = _six_hour_sums(precip_vals)
-        if sums:
-            worst_sum = max(sums)
-            _emit(
-                "inundacion",
-                _flood_level_from_sum(worst_sum),
-                f"Flood risk ({worst_sum:.0f} mm/6h)",
-                f"Accumulated precipitation of {worst_sum:.0f} mm over 6 hours expected.",
-            )
-
-    return alerts
+    return CurrentWeather(
+        status="ok",
+        source=_SOURCE,
+        observed_at=_iso_ts(observed) if _is_int(observed) else None,
+        temperature_c=temperature,
+        apparent_temperature_c=_finite_or_none(cur.get("apparent_temperature")),
+        relative_humidity_pct=_finite_or_none(cur.get("relative_humidity_2m")),
+        weather_code=_code_or_none(code),
+        is_day=bool(is_day_raw) if is_day_raw in (0, 1) and not isinstance(is_day_raw, bool) else None,
+        wind_speed_kmh=_finite_or_none(cur.get("wind_speed_10m")),
+        wind_gusts_kmh=_finite_or_none(cur.get("wind_gusts_10m")),
+        temp_max_c=temp_max,
+        temp_min_c=temp_min,
+        scope="area",
+        resolution_km=_RESOLUTION_KM,
+        grid_distance_km=grid_distance,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -360,61 +619,74 @@ def parse_open_meteo_response(
 # ---------------------------------------------------------------------------
 
 class OpenMeteoProvider:
-    """Estimated-level weather alerts from Open-Meteo (global)."""
+    """Estimated hazard alerts and current weather from Open-Meteo (global)."""
 
     name: str = _SOURCE
 
     def __init__(self) -> None:
-        self._cache: TTLCache = TTLCache(ttl_seconds=900)
+        self._cache: TTLCache = TTLCache(ttl_seconds=_CACHE_TTL_SECONDS)
 
     def covers(self, country_code: str) -> bool:  # noqa: ARG002
         """Open-Meteo is global; covers every country."""
         return True
 
-    def fetch_alerts(self, lat: float, lon: float) -> ProviderResult:
-        """Fetch hourly forecast and return estimated hazard alerts.
+    @staticmethod
+    def _cache_key(lat: float, lon: float) -> str:
+        i, j = cell_key(lat, lon, _CELL_DEG)
+        return f"{i}:{j}"
 
-        Never raises; on any error returns ok=False with a description.
-        Uses precise lat/lon for the HTTP request; rounded coords only for
-        the cache key.
+    def _forecast(self, lat: float, lon: float, refresh: bool) -> _Forecast:
+        """Cached (per 0.01 degree cell) forecast. Raises on any failure.
+
+        The HTTP query uses the precise coordinates of the first requester of
+        the cell. Failures are never cached. ``refresh`` skips the cache read.
         """
-        try:
-            lat_r, lon_r = round_coords(lat, lon)
-            cache_key = f"{lat_r}:{lon_r}"
-            cached = self._cache.get(cache_key)
+        key = self._cache_key(lat, lon)
+        if not refresh:
+            cached = self._cache.get(key)
             if cached is not None:
                 return cached
+        response = httpx.get(
+            _BASE_URL,
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "current": _CURRENT_VARS,
+                "hourly": _HOURLY_VARS,
+                "daily": _DAILY_VARS,
+                "forecast_days": 4,
+                "timezone": "auto",
+                "timeformat": "unixtime",
+            },
+            timeout=_TIMEOUT,
+        )
+        response.raise_for_status()
+        forecast = _parse_forecast(response.json())
+        self._cache.set(key, forecast)
+        return forecast
 
-            response = httpx.get(
-                _BASE_URL,
-                params={
-                    "latitude": lat,
-                    "longitude": lon,
-                    "hourly": _HOURLY_VARS,
-                    "forecast_days": 1,
-                    "timezone": "UTC",
-                },
-                timeout=_TIMEOUT,
-            )
-            response.raise_for_status()
-            data: dict[str, Any] = response.json()
-
-            validation_error = _validate_response(data)
-            if validation_error:
-                result = ProviderResult(
-                    source=self.name, ok=False, alerts=[], error=validation_error
+    def fetch_alerts(self, lat: float, lon: float, refresh: bool = False) -> ProviderResult:
+        """Return estimated hazard alerts. Never raises."""
+        try:
+            forecast = self._forecast(lat, lon, refresh)
+            alerts, issues = _evaluate_forecast(forecast, int(_now_utc().timestamp()))
+            if issues:
+                return ProviderResult(
+                    source=self.name, ok=False, alerts=alerts,
+                    error="Incomplete forecast data: " + "; ".join(issues),
                 )
-                self._cache.set(cache_key, result)
-                return result
+            return ProviderResult(source=self.name, ok=True, alerts=alerts, error=None)
+        except Exception as exc:  # noqa: BLE001 - providers never raise
+            return ProviderResult(source=self.name, ok=False, alerts=[], error=str(exc) or type(exc).__name__)
 
-            alerts = parse_open_meteo_response(data, lat, lon)
-            result = ProviderResult(
-                source=self.name, ok=True, alerts=alerts, error=None
+    def fetch_current_weather(
+        self, lat: float, lon: float, refresh: bool = False
+    ) -> CurrentWeather:
+        """Current conditions from the same (cached) forecast. Never raises."""
+        try:
+            forecast = self._forecast(lat, lon, refresh)
+            return _build_current(forecast, lat, lon, int(_now_utc().timestamp()))
+        except Exception as exc:  # noqa: BLE001 - providers never raise
+            return CurrentWeather(
+                status="unavailable", source=self.name, error=str(exc) or type(exc).__name__
             )
-        except Exception as exc:  # noqa: BLE001
-            return ProviderResult(
-                source=self.name, ok=False, alerts=[], error=str(exc)
-            )
-
-        self._cache.set(cache_key, result)
-        return result

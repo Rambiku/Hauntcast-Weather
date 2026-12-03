@@ -6,11 +6,13 @@ import { CitySearch } from '../components/CitySearch'
 import { ErrorState } from '../components/ErrorState'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { RiskBadge } from '../components/RiskBadge'
+import { LocationBar } from '../components/LocationBar'
+import { PriorityAlertCard } from '../components/PriorityAlertCard'
 import { SourceWarning } from '../components/SourceWarning'
+import { WeatherCard } from '../components/WeatherCard'
 import type { Lang } from '../context/language'
 import { pickTopAlert } from '../lib/alerts'
 import { countryName } from '../lib/country'
-import { formatRelative } from '../lib/time'
 import type { Location, RiskResponse } from '../types/api'
 import styles from './MainScreen.module.css'
 
@@ -56,7 +58,7 @@ function WhatToDoNow({ risk }: { risk: RiskResponse }) {
 export function MainScreen() {
   const { t, lang } = useTranslation()
   const loc = useLocation()
-  const risk = useRisk(loc.coords)
+  const risk = useRisk(loc.coords, loc.refreshNonce)
 
   const data = risk.data
 
@@ -79,31 +81,56 @@ export function MainScreen() {
     const allOk = data.sources_status.every((s) => s.ok)
     const calm = data.overall_level === 0 && data.alerts.length === 0 && allOk
 
+    const top = pickTopAlert(data.alerts)
+    const others = data.alerts.slice(1)
+
+    const priority = top && (
+      <PriorityAlertCard
+        alert={top}
+        country={data.location.country_code}
+        recommendations={data.recommendations[top.hazard]}
+      />
+    )
+
     body = (
       <>
-        <p className={styles.location} data-testid="location-name">
-          {locationName(data.location, lang)}
-        </p>
-        <RiskBadge level={data.overall_level} />
-        <p className={styles.muted}>
-          {t('updated', { time: formatRelative(data.updated_at, lang) })}
-        </p>
+        <LocationBar
+          name={locationName(data.location, lang)}
+          origin={loc.origin}
+          accuracyM={loc.accuracyM}
+          refreshing={loc.refreshing}
+          refreshError={loc.refreshError}
+          onUpdate={loc.requestFreshPosition}
+        />
 
+        <WeatherCard weather={data.current_weather} />
+
+        <RiskBadge level={data.overall_level} />
+
+        {/* At danger levels the actions come before any illustration. */}
         {data.overall_level >= 3 && <WhatToDoNow risk={data} />}
 
-        {data.alerts.length > 0 && (
+        {priority}
+
+        {others.length > 0 && (
           <section aria-labelledby="alerts-title">
             <h2 id="alerts-title" className={styles.sectionTitle}>
-              {t('alerts.title')}
+              {t('priority.other')}
             </h2>
             <div className={styles.alertList}>
-              {data.alerts.map((alert) => (
+              {others.map((alert) => (
                 <AlertCard key={alert.id} alert={alert} country={data.location.country_code} />
               ))}
             </div>
           </section>
         )}
 
+        {data.alerts.length === 0 && !allOk && (
+          <section className={styles.insufficient} data-testid="insufficient-state">
+            <h2>{t('insufficient.title')}</h2>
+            <p>{t('insufficient.body')}</p>
+          </section>
+        )}
         <SourceWarning sources={data.sources_status} />
 
         {calm && (
@@ -149,11 +176,6 @@ export function MainScreen() {
         <details className={styles.change}>
           <summary>{t('search.title')}</summary>
           {search}
-          {loc.isManual && !loc.permissionDenied && (
-            <button type="button" className={styles.useGps} onClick={loc.useGps}>
-              {t('search.use')}
-            </button>
-          )}
         </details>
       )}
     </div>

@@ -577,6 +577,8 @@ ubicación en tiempo real y recomendaciones. **Objetivo: sábado 28 de noviembre
 
 ## Fase 2 · Que asuste
 
+**Ampliación M5b (pantalla de inicio centrada en el clima).** El contrato de `/api/v1/risk` suma `current_weather`, `refresh` y campos por alerta (vigencia, pico, probabilidad, intensidad, alcance, distancia). Detalle en `.kiro/specs/m5b-weather-home/` y `docs/api-contract.md`.
+
 ### M6 · Capa Halloween — *los dos juntos* · necesita Hito C
 
 - [ ] Definir juntos el estilo: paleta, tipografías y fondo de cementerio que cambia con el clima.

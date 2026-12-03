@@ -59,11 +59,20 @@ async function getJson<T>(path: string, params: Record<string, string>): Promise
   return (await response.json()) as T
 }
 
-export async function fetchRisk(lat: number, lon: number): Promise<RiskResponse> {
+/** Coordinates are sent with 5 decimals (about 1 m): no false precision, stable cache keys. */
+const round5 = (n: number) => String(Math.round(n * 1e5) / 1e5)
+
+export async function fetchRisk(
+  lat: number,
+  lon: number,
+  options: { refresh?: boolean } = {},
+): Promise<RiskResponse> {
   if (USE_MOCK) {
-    return riskMock as RiskResponse
+    return riskMock as unknown as RiskResponse
   }
-  return getJson<RiskResponse>('/risk', { lat: String(lat), lon: String(lon) })
+  const params: Record<string, string> = { lat: round5(lat), lon: round5(lon) }
+  if (options.refresh) params.refresh = 'true'
+  return getJson<RiskResponse>('/risk', params)
 }
 
 export async function searchCities(q: string): Promise<LocationResult[]> {

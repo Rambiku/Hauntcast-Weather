@@ -3,7 +3,9 @@
     {
       "attributes": {
         "RANGO": "ALTO",
-        "INTENSIDAD": "Riesgo de incendio forestal alto por condiciones de baja humedad y vientos fuertes."
+        "INTENSIDAD": "Riesgo de incendio forestal alto por condiciones de baja humedad y vientos fuertes.",
+        "OBJECTID": 1,
+        "FECHA": 1796169600000
       }
     }
   ]

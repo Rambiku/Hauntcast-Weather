@@ -53,11 +53,11 @@
 }
 
 .official {
-  color: #1d4ed8;
+  color: #93c5fd;
 }
 
 .estimated {
-  color: #4b5563;
+  color: var(--text-muted);
   border-style: dashed;
 }
 

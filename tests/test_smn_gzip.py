@@ -29,7 +29,6 @@ def _provider():
     from integrations.weather_providers.smn import SMNProvider
 
     p = SMNProvider()
-    p._cache._store.clear()
     p._national_cache._store.clear()
     return p
 

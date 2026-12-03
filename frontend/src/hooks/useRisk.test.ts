@@ -30,8 +30,26 @@ describe('useRisk', () => {
     mockedFetch.mockResolvedValue(makeRisk())
     const { result } = renderHook(() => useRisk(AREQUIPA))
     await waitFor(() => expect(result.current.data).not.toBeNull())
-    expect(mockedFetch).toHaveBeenCalledWith(AREQUIPA.lat, AREQUIPA.lon)
+    expect(mockedFetch).toHaveBeenCalledWith(AREQUIPA.lat, AREQUIPA.lon, { refresh: false })
     expect(result.current.error).toBeNull()
+  })
+
+  it('asks the server to bypass its caches on retry and on a fresh position', async () => {
+    mockedFetch.mockResolvedValue(makeRisk())
+    const { result, rerender } = renderHook(({ c, n }) => useRisk(c, n), {
+      initialProps: { c: AREQUIPA, n: 0 },
+    })
+    await waitFor(() => expect(result.current.data).not.toBeNull())
+    expect(mockedFetch).toHaveBeenLastCalledWith(AREQUIPA.lat, AREQUIPA.lon, { refresh: false })
+
+    // Same coordinates, new nonce: the user pressed Update location.
+    rerender({ c: { ...AREQUIPA }, n: 1 })
+    await waitFor(() => expect(mockedFetch).toHaveBeenCalledTimes(2))
+    expect(mockedFetch).toHaveBeenLastCalledWith(AREQUIPA.lat, AREQUIPA.lon, { refresh: true })
+
+    act(() => result.current.retry())
+    await waitFor(() => expect(mockedFetch).toHaveBeenCalledTimes(3))
+    expect(mockedFetch).toHaveBeenLastCalledWith(AREQUIPA.lat, AREQUIPA.lon, { refresh: true })
   })
 
   it('exposes an error and no data when the request fails (never a fake calm)', async () => {

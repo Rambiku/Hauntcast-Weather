@@ -6,7 +6,16 @@
         "TITULO": "Alerta hidrológica en cuenca del río Chili",
         "PELIGRO_NI": "Alto",
         "RECOMENDAC": "No cruzar el río durante la crecida.",
-        "NOM_CUENCA": "RIO CHILI"
+        "NOM_CUENCA": "RIO CHILI",
+        "OBJECTID": 1,
+        "NOM_ESTACI": "CHILINA",
+        "LATITUD": -16.45,
+        "LONGITUD": -71.52,
+        "FECHA_HORA": "02-DEC-26",
+        "NIVEL": 3,
+        "NOMBDEP": "AREQUIPA",
+        "NOMBPROV": "AREQUIPA",
+        "NOMBDIST": "CAYMA"
       }
     }
   ]

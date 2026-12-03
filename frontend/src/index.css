@@ -1,14 +1,25 @@
+@import '@fontsource/rajdhani/latin-600.css';
+@import '@fontsource/rajdhani/latin-700.css';
+
+/*
+ * Rambiku palette: dark warm browns with old gold. Contrast (checked):
+ * text #f3e9d2 on #2a2018 = 13.2:1, muted #cdbd9d on #2a2018 = 8.6:1,
+ * accent #d1a954 on #2a2018 = 7.2:1, #1b1410 on accent = 8.2:1.
+ */
 :root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #111827;
-  --text-muted: #4b5563;
-  --border: #d1d5db;
-  --accent: #4338ca;
+  --bg: #1b1410;
+  --surface: #2a2018;
+  --surface-raised: #382a1e;
+  --text: #f3e9d2;
+  --text-muted: #cdbd9d;
+  --border: #5a4631;
+  --accent: #d1a954;
+  --font-title: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
+  color-scheme: dark;
 }
 
 *,
@@ -28,7 +39,7 @@ a {
 
 /* Visible keyboard focus on every interactive element. */
 :focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid #f3e9d2;
   outline-offset: 2px;
 }
 

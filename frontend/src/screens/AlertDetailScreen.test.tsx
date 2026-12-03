@@ -140,3 +140,31 @@ describe('<AlertDetailScreen>', () => {
     expect(await screen.findByText('Texto oficial de SENAMHI.')).toBeInTheDocument()
   })
 })
+
+describe('<AlertDetailScreen> honest data', () => {
+  it('says the period and probability are not available when the source gives none', async () => {
+    mockedRecs.mockResolvedValue(RECS)
+    const alert = makeAlert({ starts_at: null, ends_at: null, probability_percent: null })
+    renderDetail(alert.id, { alert, country: 'PE' })
+    expect(await screen.findByTestId('detail-period')).toHaveTextContent(
+      'Period not provided by the source',
+    )
+    expect(screen.getByTestId('detail-probability')).toHaveTextContent('Probability not available')
+  })
+
+  it('shows intensity separately from the risk level for estimated alerts', async () => {
+    mockedRecs.mockResolvedValue(RECS)
+    const alert = makeAlert({ kind: 'estimated', level: 2, intensity: 'high', probability_percent: 60 })
+    renderDetail(alert.id, { alert, country: 'PE' })
+    expect(await screen.findByTestId('detail-intensity')).toHaveTextContent('Intensity: High')
+    expect(screen.getByTestId('risk-badge')).toHaveAttribute('data-level', '2')
+    expect(screen.getByTestId('detail-probability')).toHaveTextContent('60%')
+  })
+
+  it('describes a regional alert by distance', async () => {
+    mockedRecs.mockResolvedValue(RECS)
+    const alert = makeAlert({ scope: 'regional', distance_km: 120 })
+    renderDetail(alert.id, { alert, country: 'PE' })
+    expect(await screen.findByTestId('detail-scope')).toHaveTextContent('Regional event, 120 km')
+  })
+})

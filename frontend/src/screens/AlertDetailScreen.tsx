@@ -6,7 +6,14 @@ import { RiskBadge } from '../components/RiskBadge'
 import { useTranslation } from '../hooks/useTranslation'
 import { describeError } from '../hooks/useRisk'
 import { loadRisk } from '../lib/riskStore'
-import { formatDateTime } from '../lib/time'
+import {
+  hazardName,
+  issuedText,
+  peakText,
+  periodText,
+  probabilityText,
+  scopeText,
+} from '../lib/alertInfo'
 import type { HazardAlert, Recommendation } from '../types/api'
 import styles from './AlertDetailScreen.module.css'
 
@@ -95,10 +102,15 @@ export function AlertDetailScreen() {
       </Link>
 
       <header className={styles.header}>
-        <HazardScene hazard={alert.hazard} level={alert.level} />
+        <HazardScene hazard={alert.hazard} level={alert.level} label={hazardName(alert, t)} />
         <div>
-          <h2 className={styles.title}>{t(`hazard.${alert.hazard}`)}</h2>
+          <h2 className={styles.title}>{hazardName(alert, t)}</h2>
           <RiskBadge level={alert.level} />
+          {alert.intensity && (
+            <p className={styles.muted} data-testid="detail-intensity">
+              {t('priority.intensity')}: {t(`intensity.${alert.intensity}`)}. {t('alert.intensityNote')}
+            </p>
+          )}
           <p className={styles.muted}>
             {alert.kind === 'official' ? t('alert.official.note') : t('alert.estimated.note')}
           </p>
@@ -122,10 +134,23 @@ export function AlertDetailScreen() {
             <dd>{alert.area_name}</dd>
           </>
         )}
-        <dt>{t('alert.source', { source: alert.source })}</dt>
+        {scopeText(alert, t) && (
+          <>
+            <dt>{t('scope.label')}</dt>
+            <dd data-testid="detail-scope">{scopeText(alert, t)}</dd>
+          </>
+        )}
+        <dt>{t('period.label')}</dt>
+        <dd data-testid="detail-period">
+          {periodText(alert, lang, t)}
+          {peakText(alert, lang, t) && <span className={styles.muted}> · {peakText(alert, lang, t)}</span>}
+        </dd>
+        <dt>{t('probability.label')}</dt>
+        <dd data-testid="detail-probability">{probabilityText(alert, t)}</dd>
+        <dt>{t('alert.sourceLabel')}</dt>
         <dd>
-          {formatDateTime(alert.starts_at, lang)}
-          {alert.ends_at && ` — ${t('alert.until', { date: formatDateTime(alert.ends_at, lang) })}`}
+          {alert.source}
+          {issuedText(alert, lang, t) && <span className={styles.muted}> · {issuedText(alert, lang, t)}</span>}
         </dd>
         {alert.source_url && (
           <>

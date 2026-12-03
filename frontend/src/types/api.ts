@@ -27,9 +27,41 @@ export interface HazardAlert {
   description: string
   official_recommendation: string | null
   area_name: string | null
-  starts_at: string
-  ends_at: string | null
   source_url: string | null
+  issued_at: string | null
+  issued_precision: 'date' | 'datetime' | null
+  /** Validity from the source. null = the source does not say. */
+  starts_at: string | null
+  ends_at: string | null
+  peak_starts_at: string | null
+  peak_ends_at: string | null
+  /** Only when the source supplies it. Never derived from the level. */
+  probability_percent: number | null
+  probability_basis: string | null
+  /** Estimated alerts only. Separate from the Skull Scale name. */
+  intensity: 'moderate' | 'high' | 'extreme' | null
+  scope: 'point' | 'area' | 'municipality' | 'regional' | null
+  resolution_km: number | null
+  distance_km: number | null
+}
+
+export interface CurrentWeather {
+  status: 'ok' | 'unavailable'
+  source: string | null
+  observed_at: string | null
+  temperature_c: number | null
+  apparent_temperature_c: number | null
+  relative_humidity_pct: number | null
+  weather_code: number | null
+  is_day: boolean | null
+  wind_speed_kmh: number | null
+  wind_gusts_kmh: number | null
+  temp_max_c: number | null
+  temp_min_c: number | null
+  scope: string | null
+  resolution_km: number | null
+  grid_distance_km: number | null
+  error: string | null
 }
 
 export interface Recommendation {
@@ -48,6 +80,7 @@ export interface RiskResponse {
   location: Location
   overall_level: Level
   updated_at: string
+  current_weather: CurrentWeather
   sources_status: SourceStatus[]
   alerts: HazardAlert[]
   recommendations: Record<string, Recommendation>

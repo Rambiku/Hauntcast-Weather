@@ -5,6 +5,8 @@ import styles from './HazardScene.module.css'
 interface HazardSceneProps {
   hazard: string
   level: Level
+  /** Optional caption override, e.g. "High temperatures" for an estimated heat alert. */
+  label?: string
 }
 
 /**
@@ -43,11 +45,11 @@ const HAZARD_EMOJI: Record<string, string> = {
 
 const FALLBACK_EMOJI = '⚠️'
 
-export function HazardScene({ hazard, level }: HazardSceneProps) {
+export function HazardScene({ hazard, level, label }: HazardSceneProps) {
   const { t } = useTranslation()
   const emoji = HAZARD_EMOJI[hazard] ?? FALLBACK_EMOJI
   const known = hazard in HAZARD_EMOJI
-  const name = known ? t(`hazard.${hazard}`) : hazard
+  const name = label ?? (known ? t(`hazard.${hazard}`) : hazard)
 
   return (
     // `motionSafe` is the hook Phase 2 uses to honour prefers-reduced-motion.

@@ -1,10 +1,10 @@
 import type { HazardAlert } from '../types/api'
 
-/** Highest level first; on a tie an official alert outranks an estimated one. */
+/**
+ * The backend sorts `alerts` by the documented priority rule (level, official,
+ * known probability, temporal proximity; see docs/api-contract.md). The
+ * frontend does not re-sort: the first alert is the featured one.
+ */
 export function pickTopAlert(alerts: HazardAlert[]): HazardAlert | null {
-  if (alerts.length === 0) return null
-  return [...alerts].sort((a, b) => {
-    if (b.level !== a.level) return b.level - a.level
-    return Number(b.kind === 'official') - Number(a.kind === 'official')
-  })[0]
+  return alerts[0] ?? null
 }
