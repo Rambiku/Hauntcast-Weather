@@ -1,0 +1,32 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--badge-color);
+  color: var(--badge-text);
+}
+
+.number {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  min-width: 1.5ch;
+  text-align: center;
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+}
+
+.en {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.es {
+  font-size: 0.9rem;
+  opacity: 0.95;
+}
