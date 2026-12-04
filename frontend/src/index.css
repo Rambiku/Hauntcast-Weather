@@ -2,24 +2,162 @@
 @import '@fontsource/rajdhani/latin-700.css';
 
 /*
+ * Registered so the palette can fade from one hazard to the next instead of
+ * jumping (custom properties only animate when they have a type).
+ */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d1a954;
+}
+
+@property --surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(38 28 20 / 0.6);
+}
+
+@property --text-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cdbd9d;
+}
+
+/*
  * Rambiku palette: dark warm browns with old gold. Contrast (checked):
  * text #f3e9d2 on #2a2018 = 13.2:1, muted #cdbd9d on #2a2018 = 8.6:1,
  * accent #d1a954 on #2a2018 = 7.2:1, #1b1410 on accent = 8.2:1.
+ * Every hazard theme below keeps a light accent (dark text on it) and a dark
+ * glass, so the same pairs stay above WCAG AA.
  */
 :root {
   --bg: #1b1410;
-  --surface: #2a2018;
+  --accent: #d1a954;
+  --accent-ink: #1b1410;
+  /* Glass cards: translucent tinted panes over the night city, blurred behind. */
+  --surface: rgb(38 28 20 / 0.6);
+  --glass: blur(16px) saturate(1.3);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 10px 32px rgb(0 0 0 / 0.45);
   --surface-raised: #382a1e;
   --text: #f3e9d2;
   --text-muted: #cdbd9d;
-  --border: #5a4631;
-  --accent: #d1a954;
+  /* Derived from the accent so borders and soft fills follow the theme. */
+  --border: color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / 0.06));
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
+  --radius: 1rem;
   --font-title: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
   color-scheme: dark;
+  scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent;
+  transition:
+    --accent 1.2s ease,
+    --surface 1.2s ease,
+    --text-muted 1.2s ease,
+    color 1.2s ease;
+}
+
+/* ---------- One palette per hazard (set by App from the featured alert) ---------- */
+:root[data-theme='rain'] {
+  --accent: #7cb7ff;
+  --accent-ink: #0b1628;
+  --surface: rgb(14 24 42 / 0.62);
+  --text: #eaf1fb;
+  --text-muted: #b3c3da;
+}
+
+:root[data-theme='storm'] {
+  --accent: #b6a8ff;
+  --accent-ink: #15122e;
+  --surface: rgb(20 18 42 / 0.64);
+  --text: #efedfb;
+  --text-muted: #c0bad9;
+}
+
+:root[data-theme='flood'] {
+  --accent: #4fd8cf;
+  --accent-ink: #062222;
+  --surface: rgb(8 32 40 / 0.6);
+  --text: #e8f7f6;
+  --text-muted: #a9cfd0;
+}
+
+:root[data-theme='mud'] {
+  --accent: #dd9a62;
+  --accent-ink: #24150a;
+  --surface: rgb(44 28 18 / 0.64);
+  --text: #f6eadb;
+  --text-muted: #d3b89c;
+}
+
+:root[data-theme='quake'] {
+  --accent: #ff7d6e;
+  --accent-ink: #2a0a08;
+  --surface: rgb(44 14 14 / 0.62);
+  --text: #fbeceb;
+  --text-muted: #e0b1a9;
+}
+
+:root[data-theme='heat'] {
+  --accent: #ffb04a;
+  --accent-ink: #2a1604;
+  --surface: rgb(52 26 8 / 0.58);
+  --text: #fbefdf;
+  --text-muted: #e5c39a;
+}
+
+:root[data-theme='uv'] {
+  --accent: #c79bff;
+  --accent-ink: #1d0f30;
+  --surface: rgb(30 16 46 / 0.6);
+  --text: #f3ecfb;
+  --text-muted: #cdb8e2;
+}
+
+:root[data-theme='fire'] {
+  --accent: #ff8247;
+  --accent-ink: #2a0d03;
+  --surface: rgb(52 18 8 / 0.62);
+  --text: #fdeee6;
+  --text-muted: #e6b49c;
+}
+
+/* Frost, snow and cold waves: icy sky blue. */
+:root[data-theme='frost'] {
+  --accent: #8fdcff;
+  --accent-ink: #0a1a2a;
+  --surface: rgb(14 32 52 / 0.56);
+  --text: #eef7ff;
+  --text-muted: #b8d3e6;
+}
+
+/* Fog and poor air: white and grey. */
+:root[data-theme='fog'] {
+  --accent: #e6e9ee;
+  --accent-ink: #1c2026;
+  --surface: rgb(56 62 72 / 0.58);
+  --text: #f6f8fa;
+  --text-muted: #cfd5dc;
+}
+
+/* Volcanic ash: warm grey. */
+:root[data-theme='ash'] {
+  --accent: #d2cbc1;
+  --accent-ink: #1e1b18;
+  --surface: rgb(40 38 37 / 0.64);
+  --text: #f2efeb;
+  --text-muted: #c3bcb3;
+}
+
+:root[data-theme='wind'] {
+  --accent: #8fe3c0;
+  --accent-ink: #082119;
+  --surface: rgb(16 36 32 / 0.6);
+  --text: #ecf8f3;
+  --text-muted: #b4d6c9;
 }
 
 *,
@@ -35,11 +173,35 @@ body {
 
 a {
   color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button {
+  font: inherit;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+button:not(:disabled):hover {
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px);
 }
 
 /* Visible keyboard focus on every interactive element. */
 :focus-visible {
-  outline: 3px solid #f3e9d2;
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 

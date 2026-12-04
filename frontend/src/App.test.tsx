@@ -22,13 +22,13 @@ afterEach(() => {
 describe('language toggle', () => {
   it('defaults to English', async () => {
     renderWithProviders(<App />)
-    expect(await screen.findByText('Other alerts')).toBeInTheDocument()
+    expect(await screen.findByText('Other possible risks')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Español' })).toBeInTheDocument()
   })
 
   it('names the toggle with its visible text and marks its language (WCAG label-in-name)', async () => {
     renderWithProviders(<App />)
-    await screen.findByText('Other alerts')
+    await screen.findByText('Other possible risks')
     const toggle = screen.getByRole('button', { name: 'Español' })
     expect(toggle).not.toHaveAttribute('aria-label')
     expect(toggle).toHaveAttribute('lang', 'es')
@@ -39,37 +39,37 @@ describe('language toggle', () => {
 
   it('switches every piece of UI chrome to Spanish and back', async () => {
     renderWithProviders(<App />)
-    await screen.findByText('Other alerts')
+    await screen.findByText('Other possible risks')
 
     await userEvent.click(screen.getByRole('button', { name: 'Español' }))
 
     expect(screen.getByText('Alertas de peligros naturales donde estás')).toBeInTheDocument()
-    expect(screen.getByText('Otras alertas')).toBeInTheDocument()
+    expect(screen.getByText('Otros riesgos posibles')).toBeInTheDocument()
     expect(screen.getByText('Qué hacer ahora')).toBeInTheDocument()
     expect(screen.getByText('Números de emergencia')).toBeInTheDocument()
     expect(screen.getAllByText(/Fuente:/).length).toBeGreaterThan(0)
-    expect(screen.queryByText('Other alerts')).not.toBeInTheDocument()
+    expect(screen.queryByText('Other possible risks')).not.toBeInTheDocument()
     expect(document.documentElement.lang).toBe('es')
 
     await userEvent.click(screen.getByRole('button', { name: 'English' }))
-    expect(screen.getByText('Other alerts')).toBeInTheDocument()
+    expect(screen.getByText('Other possible risks')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
   })
 
   it('persists the choice across reloads', async () => {
     const first = renderWithProviders(<App />)
-    await screen.findByText('Other alerts')
+    await screen.findByText('Other possible risks')
     await userEvent.click(screen.getByRole('button', { name: 'Español' }))
     expect(window.localStorage.getItem('hauntcast.lang')).toBe('es')
     first.unmount()
 
     renderWithProviders(<App />)
-    expect(await screen.findByText('Otras alertas')).toBeInTheDocument()
+    expect(await screen.findByText('Otros riesgos posibles')).toBeInTheDocument()
   })
 
   it('leaves official alert text in the source language', async () => {
     renderWithProviders(<App />)
-    await screen.findByText('Other alerts')
+    await screen.findByText('Other possible risks')
     await userEvent.click(screen.getByRole('button', { name: 'Español' }))
     // The mock's official recommendation is Spanish already; an English alert
     // field must not be translated either.
@@ -83,11 +83,11 @@ describe('background motion', () => {
     const bg = await screen.findByTestId('scrolling-background')
     expect(bg).toHaveAttribute('data-paused', 'false')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pause background motion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reduce motion' }))
     expect(bg).toHaveAttribute('data-paused', 'true')
     expect(window.localStorage.getItem('hauntcast.background.paused')).toBe('1')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Play background motion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Restore motion' }))
     expect(bg).toHaveAttribute('data-paused', 'false')
   })
 

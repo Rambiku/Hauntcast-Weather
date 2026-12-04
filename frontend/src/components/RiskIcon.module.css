@@ -1,0 +1,34 @@
+.icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.animated .rays { animation: blink 0.9s steps(2) infinite; }
+.animated .beacon { animation: pulse 1.2s ease-in-out infinite alternate; }
+
+@keyframes blink {
+  0% { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+
+@keyframes pulse {
+  from { opacity: 0.8; }
+  to { opacity: 1; }
+}
+
+:global(html[data-calm='true']) .icon * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon * {
+    animation: none !important;
+  }
+}
+
+.skull {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

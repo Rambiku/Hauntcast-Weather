@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, fetchRisk, searchCities } from '../api/client'
@@ -41,6 +41,11 @@ describe('<MainScreen>', () => {
     // The first alert is featured; the rest are compact cards.
     expect(screen.getByTestId('priority-alert')).toHaveTextContent('Debris flows')
     expect(screen.getAllByTestId('alert-card')).toHaveLength(1)
+    // The risk card says which hazard it is and lists the other possible ones.
+    const riskCard = screen.getByTestId('risk-badge').closest('section')!
+    expect(within(riskCard).getByTestId('risk-main')).toHaveTextContent('Debris flows')
+    expect(within(riskCard).getByRole('heading', { name: 'Other possible risks' })).toBeInTheDocument()
+    expect(within(riskCard).getAllByTestId('alert-card')).toHaveLength(1)
     expect(mockedFetch).toHaveBeenCalledWith(AREQUIPA.lat, AREQUIPA.lon, { refresh: false })
   })
 
@@ -261,8 +266,10 @@ describe('weather-first home', () => {
 
     expect(screen.getByTestId('weather-temp')).toHaveTextContent('17 °C')
     expect(screen.getByTestId('weather-condition')).toHaveTextContent('Partly cloudy')
-    expect(weather).toHaveTextContent('Max 24 °C · Min 8 °C')
-    expect(weather).toHaveTextContent('Wind 12 km/h')
+    expect(weather).toHaveTextContent(/Max\s*24 °C/)
+    expect(weather).toHaveTextContent(/Min\s*8 °C/)
+    expect(weather).toHaveTextContent(/Wind\s*12 km\/h/)
+    expect(weather).toHaveTextContent(/Humidity\s*38 %/)
     // The measurement time is secondary text, not a phenomenon time.
     expect(weather).toHaveTextContent(/Measured/)
   })
@@ -374,6 +381,20 @@ describe('featured alert', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Before' }))
     expect(screen.getByTestId('priority-step')).toHaveTextContent('Identify whether your home')
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+  })
+
+  it('moves the recommendation carousel with the dots and the arrow keys', async () => {
+    mockedFetch.mockResolvedValue(makeRisk())
+    renderWithProviders(<MainScreen />)
+    await screen.findByTestId('priority-step')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Go to recommendation 2' }))
+    expect(screen.getByTestId('priority-step')).toHaveTextContent('Do not attempt to cross')
+    expect(screen.getByRole('button', { name: 'Go to recommendation 2' })).toHaveAttribute('aria-current', 'step')
+
+    screen.getByRole('group', { name: 'What to do' }).focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(screen.getByTestId('priority-step')).toHaveTextContent('Move away immediately from ravines')
   })
 
   it('links to the existing detail screen to read all recommendations', async () => {

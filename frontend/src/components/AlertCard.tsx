@@ -10,9 +10,11 @@ import styles from './AlertCard.module.css'
 interface AlertCardProps {
   alert: HazardAlert
   country: string
+  /** One-line row (small picture, name and level) for lists inside another card. */
+  compact?: boolean
 }
 
-export function AlertCard({ alert, country }: AlertCardProps) {
+export function AlertCard({ alert, country, compact = false }: AlertCardProps) {
   const { t, lang } = useTranslation()
   const meta = LEVEL_META[alert.level]
   const pillStyle = {
@@ -24,7 +26,7 @@ export function AlertCard({ alert, country }: AlertCardProps) {
     <Link
       to={`/alert/${encodeURIComponent(alert.id)}`}
       state={{ alert, country }}
-      className={styles.card}
+      className={`${styles.card} ${compact ? styles.compact : ''}`}
       data-testid="alert-card"
     >
       <HazardScene hazard={alert.hazard} level={alert.level} label={hazardName(alert, t)} />
@@ -41,11 +43,20 @@ export function AlertCard({ alert, country }: AlertCardProps) {
             {alert.kind === 'official' ? t('alert.official') : t('alert.estimated')}
           </span>
         </div>
-        <p className={styles.meta}>
-          {t('alert.source', { source: alert.source })} · {periodText(alert, lang, t)}
-        </p>
-        {scopeText(alert, t) && <p className={styles.meta}>{scopeText(alert, t)}</p>}
+        {!compact && (
+          <>
+            <p className={styles.meta}>
+              {t('alert.source', { source: alert.source })} · {periodText(alert, lang, t)}
+            </p>
+            {scopeText(alert, t) && <p className={styles.meta}>{scopeText(alert, t)}</p>}
+          </>
+        )}
       </div>
+      {compact && (
+        <svg className={styles.chevron} viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      )}
     </Link>
   )
 }

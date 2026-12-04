@@ -2,12 +2,16 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 1.125rem;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   background: var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--glass-shadow);
   color: inherit;
   text-decoration: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 /* The hazard name is already the card title; hide the icon caption so it is
@@ -17,7 +21,9 @@
 }
 
 .card:hover {
-  border-color: var(--text-muted);
+  border-color: var(--accent);
+  box-shadow: var(--glass-shadow), 0 0 20px var(--accent-glow);
+  transform: translateY(-2px);
 }
 
 .body {
@@ -26,7 +32,9 @@
 
 .title {
   margin: 0 0 0.375rem;
-  font-size: 1.05rem;
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
 }
 
 .badges {
@@ -65,4 +73,57 @@
   margin: 0.375rem 0 0;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+/* Smaller illustration inside the list. */
+.card figure > span[role='img'] {
+  width: 4.75rem;
+}
+
+/* ---------- Compact row, used inside the risk level card ---------- */
+.compact {
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 0.22);
+  /* Already inside a glass card: a second blur would only blur that card. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+.compact:hover {
+  box-shadow: 0 0 16px var(--accent-glow);
+  transform: translateX(2px);
+}
+
+.compact figure > span[role='img'] {
+  width: 3.25rem;
+  border-radius: 0.5rem;
+}
+
+.compact [data-testid='hazard-emoji'] {
+  font-size: 2rem;
+}
+
+.compact .title {
+  margin-bottom: 0.25rem;
+  font-size: 1.05rem;
+}
+
+.compact .pill,
+.compact .kind {
+  font-size: 0.75rem;
+}
+
+.chevron {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: auto;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

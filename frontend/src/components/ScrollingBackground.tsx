@@ -6,6 +6,7 @@ import {
   computeTiming,
   type Timing,
 } from '../lib/backgroundTiming'
+import type { Mood } from '../lib/atmosphere'
 import styles from './ScrollingBackground.module.css'
 
 function currentTiming(): Timing {
@@ -13,7 +14,16 @@ function currentTiming(): Timing {
 }
 
 /** Decorative scenery. It carries no information, so it is hidden from assistive technology. */
-export function ScrollingBackground({ paused }: { paused: boolean }) {
+export function ScrollingBackground({
+  paused,
+  mood = 'calm',
+  intensity = 0,
+}: {
+  paused: boolean
+  /** Featured hazard: recolors the city picture and, in an earthquake, shakes it. */
+  mood?: Mood
+  intensity?: number
+}) {
   const [timing, setTiming] = useState<Timing>(currentTiming)
 
   useEffect(() => {
@@ -28,6 +38,7 @@ export function ScrollingBackground({ paused }: { paused: boolean }) {
     '--near-h': `${timing.tileHeight * NEAR_STRIP_RATIO}px`,
     '--far-dur': `${timing.farDuration}s`,
     '--near-dur': `${timing.nearDuration}s`,
+    '--amp': `${2 + intensity * 3}px`,
   } as CSSProperties
 
   const tiles = [0, 1, 2, 3].map((i) => (
@@ -45,6 +56,7 @@ export function ScrollingBackground({ paused }: { paused: boolean }) {
       className={styles.root}
       style={style}
       data-paused={paused ? 'true' : 'false'}
+      data-mood={mood}
       aria-hidden="true"
       data-testid="scrolling-background"
     >

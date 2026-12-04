@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { useLocation } from '../hooks/useLocation'
 import { useRisk } from '../hooks/useRisk'
 import { useTranslation } from '../hooks/useTranslation'
@@ -12,9 +14,14 @@ import { SourceWarning } from '../components/SourceWarning'
 import { WeatherCard } from '../components/WeatherCard'
 import type { Lang } from '../context/language'
 import { pickTopAlert } from '../lib/alerts'
+import { hazardName } from '../lib/alertInfo'
+import { deriveAtmosphere, setAtmosphere } from '../lib/atmosphere'
+import { demoParams } from '../lib/demo'
 import { countryName } from '../lib/country'
 import type { Location, RiskResponse } from '../types/api'
 import styles from './MainScreen.module.css'
+
+const DEMO_COORDS = { lat: -16.409, lon: -71.537 }
 
 function locationName(location: Location, lang: Lang): string {
   const place = location.city ?? location.region
@@ -58,9 +65,17 @@ function WhatToDoNow({ risk }: { risk: RiskResponse }) {
 export function MainScreen() {
   const { t, lang } = useTranslation()
   const loc = useLocation()
-  const risk = useRisk(loc.coords, loc.refreshNonce)
+  // Demo mode does not need the user's position: it shows a simulated alert.
+  const demo = demoParams() !== null
+  const coords = loc.coords ?? (demo ? DEMO_COORDS : null)
+  const risk = useRisk(coords, loc.refreshNonce)
 
   const data = risk.data
+
+  // The background follows the featured alert (or the real weather).
+  useEffect(() => {
+    if (data) setAtmosphere(deriveAtmosphere(data))
+  }, [data])
 
   const search = (
     <CitySearch
@@ -70,7 +85,7 @@ export function MainScreen() {
   )
 
   let body
-  if (!loc.coords) {
+  if (!coords) {
     body = loc.loading ? <LoadingSpinner label={t('locating')} /> : search
   } else if (risk.error) {
     // Never display a level when the request failed: show the error instead.
@@ -93,55 +108,74 @@ export function MainScreen() {
     )
 
     body = (
-      <>
-        <LocationBar
-          name={locationName(data.location, lang)}
-          origin={loc.origin}
-          accuracyM={loc.accuracyM}
-          refreshing={loc.refreshing}
-          refreshError={loc.refreshError}
-          onUpdate={loc.requestFreshPosition}
-        />
+      // Wide screens: a dashboard (weather beside the risk level, then the
+      // featured alert across the full width). Phones: one column, same order.
+      <div className={styles.dashboard}>
+        <div className={styles.full}>
+          <LocationBar
+            name={locationName(data.location, lang)}
+            origin={loc.origin}
+            accuracyM={loc.accuracyM}
+            refreshing={loc.refreshing}
+            refreshError={loc.refreshError}
+            onUpdate={loc.requestFreshPosition}
+          />
+        </div>
 
-        <WeatherCard weather={data.current_weather} />
+        <div className={styles.weather}>
+          <WeatherCard weather={data.current_weather} />
+        </div>
 
-        <RiskBadge level={data.overall_level} />
+        {/* The risk card names the main hazard and lists the other possible ones with their level. */}
+        <div className={styles.risk}>
+          <RiskBadge
+            level={data.overall_level}
+            hazard={top ? { slug: top.hazard, name: hazardName(top, t) } : undefined}
+          >
+            {others.length > 0 && (
+              <section className={styles.others} aria-labelledby="alerts-title">
+                <h3 id="alerts-title" className={styles.othersTitle}>
+                  {t('risk.others')}
+                </h3>
+                <div className={styles.otherList}>
+                  {others.map((alert) => (
+                    <AlertCard key={alert.id} alert={alert} country={data.location.country_code} compact />
+                  ))}
+                </div>
+              </section>
+            )}
+          </RiskBadge>
+        </div>
 
         {/* At danger levels the actions come before any illustration. */}
-        {data.overall_level >= 3 && <WhatToDoNow risk={data} />}
-
-        {priority}
-
-        {others.length > 0 && (
-          <section aria-labelledby="alerts-title">
-            <h2 id="alerts-title" className={styles.sectionTitle}>
-              {t('priority.other')}
-            </h2>
-            <div className={styles.alertList}>
-              {others.map((alert) => (
-                <AlertCard key={alert.id} alert={alert} country={data.location.country_code} />
-              ))}
-            </div>
-          </section>
+        {data.overall_level >= 3 && (
+          <div className={styles.full}>
+            <WhatToDoNow risk={data} />
+          </div>
         )}
 
+        {priority && <div className={styles.full}>{priority}</div>}
+
         {data.alerts.length === 0 && !allOk && (
-          <section className={styles.insufficient} data-testid="insufficient-state">
+          <section className={`${styles.full} ${styles.insufficient}`} data-testid="insufficient-state">
             <h2>{t('insufficient.title')}</h2>
             <p>{t('insufficient.body')}</p>
           </section>
         )}
-        <SourceWarning sources={data.sources_status} />
+
+        <div className={styles.full}>
+          <SourceWarning sources={data.sources_status} />
+        </div>
 
         {calm && (
-          <section className={styles.calm} data-testid="calm-state">
+          <section className={`${styles.full} ${styles.calm}`} data-testid="calm-state">
             <h2>{t('calm.title')}</h2>
             <p>{t('calm.body')}</p>
           </section>
         )}
 
         {data.emergency_numbers.length > 0 && (
-          <section aria-labelledby="emergency-title">
+          <section className={`${styles.full} ${styles.panel}`} aria-labelledby="emergency-title">
             <h2 id="emergency-title" className={styles.sectionTitle}>
               {t('emergency.title')}
             </h2>
@@ -155,7 +189,7 @@ export function MainScreen() {
             </ul>
           </section>
         )}
-      </>
+      </div>
     )
   }
 
@@ -172,12 +206,17 @@ export function MainScreen() {
 
       {body}
 
-      {loc.coords && (
-        <details className={styles.change}>
-          <summary>{t('search.title')}</summary>
-          {search}
-        </details>
-      )}
+      <footer className={styles.footer}>
+        {coords && (
+          <details className={styles.change}>
+            <summary>{t('search.title')}</summary>
+            {search}
+          </details>
+        )}
+        <Link to="/scenes" className={styles.scenesLink}>
+          {t('scenes.link')} →
+        </Link>
+      </footer>
     </div>
   )
 }

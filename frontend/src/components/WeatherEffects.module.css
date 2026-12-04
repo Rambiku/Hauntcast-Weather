@@ -1,0 +1,343 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  --tint-top: rgb(24 14 8 / 0.35);
+  --tint-bottom: rgb(10 6 4 / 0.55);
+}
+
+/* ---------- Color of the scene per hazard ---------- */
+.root[data-mood='rain'] { --tint-top: rgb(15 23 42 / 0.55); --tint-bottom: rgb(15 23 42 / 0.35); }
+.root[data-mood='storm'] { --tint-top: rgb(8 12 24 / 0.7); --tint-bottom: rgb(8 12 24 / 0.45); }
+.root[data-mood='quake'] { --tint-top: rgb(127 29 29 / 0.45); --tint-bottom: rgb(69 10 10 / 0.5); }
+.root[data-mood='heat'] { --tint-top: rgb(194 65 12 / 0.35); --tint-bottom: rgb(120 53 15 / 0.3); }
+.root[data-mood='fire'] { --tint-top: rgb(68 25 10 / 0.55); --tint-bottom: rgb(154 52 18 / 0.45); }
+.root[data-mood='cold'] { --tint-top: rgb(30 64 120 / 0.4); --tint-bottom: rgb(186 214 240 / 0.15); }
+.root[data-mood='wind'] { --tint-top: rgb(68 64 50 / 0.4); --tint-bottom: rgb(40 36 28 / 0.35); }
+.root[data-mood='fog'] { --tint-top: rgb(148 163 184 / 0.35); --tint-bottom: rgb(100 116 139 / 0.35); }
+.root[data-mood='ash'] { --tint-top: rgb(38 36 35 / 0.7); --tint-bottom: rgb(64 56 52 / 0.45); }
+
+.tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--tint-top), var(--tint-bottom));
+  transition: background 1.2s ease;
+}
+
+/* Earthquake: the red tint pulses. */
+.root[data-mood='quake'] .tint {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+.lightning {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 40% 0%, rgb(220 230 255 / 0.85), rgb(160 180 255 / 0.2) 60%, transparent);
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: flash 7s linear infinite;
+}
+
+/* ---------- Night sky ---------- */
+.stars {
+  position: absolute;
+  inset: 0 0 50% 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff7e6, transparent),
+    radial-gradient(1px 1px at 28% 8%, #fff7e6, transparent),
+    radial-gradient(1.5px 1.5px at 46% 22%, #fff7e6, transparent),
+    radial-gradient(1px 1px at 63% 12%, #fff7e6, transparent),
+    radial-gradient(1.5px 1.5px at 81% 30%, #fff7e6, transparent),
+    radial-gradient(1px 1px at 90% 6%, #fff7e6, transparent),
+    radial-gradient(1px 1px at 6% 36%, #fff7e6, transparent),
+    radial-gradient(1px 1px at 54% 38%, #fff7e6, transparent);
+  opacity: 0.6;
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+
+.orb {
+  position: absolute;
+  top: 5vh;
+  right: 7vw;
+  width: clamp(5.5rem, 13vw, 9.5rem);
+  height: auto;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 28px rgb(255 236 200 / 0.35));
+  animation: hover 9s ease-in-out infinite;
+}
+
+.sun {
+  opacity: 0.85;
+  filter: drop-shadow(0 0 40px rgb(255 120 30 / 0.7));
+  animation: hover 9s ease-in-out infinite, burn 3s ease-in-out infinite;
+}
+
+.clouds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: clamp(9rem, 30vh, 16rem);
+}
+
+.cloudDrift {
+  animation: cloud-drift 20s ease-in-out infinite alternate;
+}
+
+.bats {
+  position: absolute;
+  inset: 0;
+}
+
+.bat {
+  position: absolute;
+  top: calc(12vh + var(--i) * 6vh);
+  left: -4rem;
+  width: calc(1.9rem - var(--i) * 0.4rem);
+  opacity: 0.85;
+  animation: fly 16s linear infinite;
+  animation-delay: calc(var(--i) * 5.5s);
+}
+
+.bat path {
+  transform-origin: 50% 50%;
+  animation: flap 0.28s ease-in-out infinite alternate;
+}
+
+.leaves {
+  position: absolute;
+  inset: 0;
+}
+
+.leaf {
+  position: absolute;
+  top: -2rem;
+  left: calc(8% + var(--i) * 16%);
+  width: 1.1rem;
+  opacity: 0.85;
+  animation: leaf-fall calc(11s + var(--i) * 1.7s) linear infinite;
+  animation-delay: calc(var(--i) * -2.3s);
+}
+
+/* ---------- Ground layer: what happens in the street ---------- */
+.ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ground-h, 16vh);
+  overflow: hidden;
+}
+
+.ground svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+}
+
+.mud svg { animation: flow 6s linear infinite; }
+.mud .rock { animation: tumble 1.4s linear infinite; transform-box: fill-box; transform-origin: center; }
+.water svg { animation: flow 9s linear infinite; }
+.water { animation: rise 6s ease-in-out infinite alternate; }
+
+.snowCover {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 9vh;
+  background:
+    radial-gradient(ellipse 12% 60% at 10% 0%, #f1f5f9 60%, transparent 62%),
+    radial-gradient(ellipse 14% 70% at 35% 0%, #f8fafc 60%, transparent 62%),
+    radial-gradient(ellipse 12% 60% at 62% 0%, #f1f5f9 60%, transparent 62%),
+    radial-gradient(ellipse 14% 70% at 88% 0%, #f8fafc 60%, transparent 62%),
+    linear-gradient(180deg, transparent 30%, #e2e8f0 31%);
+  opacity: 0.92;
+}
+
+/* ---------- Fog, frost, heat ---------- */
+.fog {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 55%;
+  background:
+    radial-gradient(ellipse 30% 40% at 20% 60%, rgb(226 232 240 / 0.45), transparent 70%),
+    radial-gradient(ellipse 25% 35% at 55% 50%, rgb(226 232 240 / 0.4), transparent 70%),
+    radial-gradient(ellipse 30% 40% at 85% 65%, rgb(226 232 240 / 0.45), transparent 70%);
+  filter: blur(6px);
+}
+
+.fogLow { bottom: -10%; height: 40%; opacity: 0.45; animation: drift 50s linear infinite; }
+.root[data-mood='fog'] .fogLow { opacity: 0.8; }
+.fog1 { bottom: 0; animation: drift 40s linear infinite; }
+.fog2 { bottom: 20%; opacity: 0.7; animation: drift 60s linear infinite reverse; }
+
+.frost {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 120px 40px rgb(219 234 254 / 0.35);
+}
+
+.haze {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  background: linear-gradient(0deg, rgb(251 146 60 / 0.35), transparent);
+  animation: shimmer 2.6s ease-in-out infinite alternate;
+}
+
+.root[data-mood='ash'] .haze {
+  height: 35%;
+  background: linear-gradient(0deg, rgb(185 60 20 / 0.4), rgb(120 40 20 / 0.12) 55%, transparent);
+}
+
+.root[data-mood='fire'] .haze {
+  background: linear-gradient(0deg, rgb(220 38 38 / 0.45), rgb(249 115 22 / 0.15) 60%, transparent);
+}
+
+/* ---------- Earthquake cracks ---------- */
+.cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crack,
+.crackShadow {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crack {
+  stroke: rgb(255 235 235 / 0.85);
+  stroke-width: 1.6;
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: crack-grow 1.3s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+  animation-delay: calc(var(--i) * 0.05s);
+}
+
+.crackShadow {
+  stroke: rgb(0 0 0 / 0.65);
+  stroke-width: 4;
+}
+
+.particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Reduced motion: freeze everything ---------- */
+.root[data-paused='true'] * ,
+.root[data-paused='true'] .tint {
+  animation-play-state: paused !important;
+}
+
+.root[data-paused='true'] .crack {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root .tint {
+    animation: none !important;
+  }
+
+  .crack {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes twinkle {
+  from { opacity: 0.35; }
+  to { opacity: 0.75; }
+}
+
+@keyframes hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(8px); }
+}
+
+@keyframes burn {
+  0%, 100% { filter: drop-shadow(0 0 30px rgb(255 120 30 / 0.55)); }
+  50% { filter: drop-shadow(0 0 55px rgb(255 90 20 / 0.85)); }
+}
+
+@keyframes cloud-drift {
+  from { transform: translateX(-2%); }
+  to { transform: translateX(2%); }
+}
+
+@keyframes fly {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(30vw, -3vh); }
+  50% { transform: translate(60vw, 2vh); }
+  75% { transform: translate(90vw, -2vh); }
+  100% { transform: translate(115vw, 0); }
+}
+
+@keyframes flap {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.35); }
+}
+
+@keyframes leaf-fall {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(6vw, 28vh) rotate(120deg); }
+  50% { transform: translate(-2vw, 55vh) rotate(220deg); }
+  75% { transform: translate(8vw, 82vh) rotate(320deg); }
+  100% { transform: translate(2vw, 110vh) rotate(420deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.85; }
+  15% { opacity: 1; }
+  30% { opacity: 0.9; }
+  45% { opacity: 1; }
+}
+
+/* Two quick flashes, well under three per second (photosensitivity guideline). */
+@keyframes flash {
+  0%, 88% { opacity: 0; }
+  89% { opacity: 0.6; }
+  90.5% { opacity: 0.08; }
+  92% { opacity: 0.45; }
+  95%, 100% { opacity: 0; }
+}
+
+@keyframes flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes tumble {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes rise {
+  from { transform: translateY(12%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(25%); }
+}
+
+@keyframes shimmer {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
+@keyframes crack-grow {
+  to { stroke-dashoffset: 0; }
+}

@@ -1,5 +1,7 @@
 import type { Level } from '../types/api'
 import { useTranslation } from '../hooks/useTranslation'
+import { hasHazardArt } from '../lib/sceneSlugs'
+import { HazardArt } from './HazardArt'
 import styles from './HazardScene.module.css'
 
 interface HazardSceneProps {
@@ -10,12 +12,9 @@ interface HazardSceneProps {
 }
 
 /**
- * Phase 1: a single emoji per hazard, no animation.
- *
- * Phase 2 (M6) swaps the inside of this component for the animation found in
- * `src/animations/<slug>/` (exact slug from .kiro/steering/hazards.md), with
- * this emoji as the static fallback when no animation exists. The prop
- * contract (`hazard`, `level`) must not change.
+ * M6: an animated illustration per hazard (see HazardArt), with this emoji as
+ * the static fallback when a hazard has no scene yet. The prop contract
+ * (`hazard`, `level`) must not change.
  */
 const HAZARD_EMOJI: Record<string, string> = {
   lluvia_intensa: '🌧️',
@@ -50,13 +49,20 @@ export function HazardScene({ hazard, level, label }: HazardSceneProps) {
   const emoji = HAZARD_EMOJI[hazard] ?? FALLBACK_EMOJI
   const known = hazard in HAZARD_EMOJI
   const name = label ?? (known ? t(`hazard.${hazard}`) : hazard)
+  const animated = hasHazardArt(hazard)
 
   return (
-    // `motionSafe` is the hook Phase 2 uses to honour prefers-reduced-motion.
+    // `motionSafe` keeps every animation off for users who ask for reduced motion.
     <figure className={`${styles.scene} ${styles.motionSafe}`} data-level={level}>
-      <span className={styles.emoji} aria-hidden="true" data-testid="hazard-emoji">
-        {emoji}
-      </span>
+      {animated ? (
+        <span className={styles.art} role="img" aria-label={t(`scene.${hazard}`)}>
+          <HazardArt hazard={hazard} />
+        </span>
+      ) : (
+        <span className={styles.emoji} aria-hidden="true" data-testid="hazard-emoji">
+          {emoji}
+        </span>
+      )}
       <figcaption className={styles.caption}>{name}</figcaption>
     </figure>
   )

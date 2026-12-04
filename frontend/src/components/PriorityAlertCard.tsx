@@ -5,6 +5,7 @@ import { issuedText, hazardName, peakText, periodText, probabilityText, scopeTex
 import { LEVEL_META } from '../lib/levels'
 import type { HazardAlert, Recommendation } from '../types/api'
 import { HazardScene } from './HazardScene'
+import { RecsCarousel } from './RecsCarousel'
 import styles from './PriorityAlertCard.module.css'
 
 type Phase = 'before' | 'during' | 'after'
@@ -37,114 +38,110 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
   }
 
   return (
-    <section className={styles.card} aria-labelledby="priority-title" data-testid="priority-alert">
-      <p className={styles.kicker}>{t('priority.title')}</p>
-      <header className={styles.header}>
-        <HazardScene hazard={alert.hazard} level={alert.level} label={hazardName(alert, t)} />
-        <div>
-          <h2 id="priority-title" className={styles.title}>
-            {hazardName(alert, t)}
-          </h2>
-          <div className={styles.badges}>
-            {/* Color + number + word: the level is never conveyed by color alone. */}
-            <span className={styles.pill} style={pillStyle} data-testid="alert-level">
-              {alert.level} · {meta.en} / {meta.es}
-            </span>
-            <span className={`${styles.tag} ${alert.kind === 'official' ? styles.official : styles.estimated}`}>
-              {alert.kind === 'official' ? t('alert.official') : t('alert.estimated')}
-            </span>
-            {alert.intensity && (
-              <span className={styles.tag} data-testid="intensity-chip">
-                {t('priority.intensity')}: {t(`intensity.${alert.intensity}`)}
+    <section
+      className={styles.card}
+      style={pillStyle}
+      aria-labelledby="priority-title"
+      data-testid="priority-alert"
+    >
+      {/* Left: what is happening. Right (wide screens): what to do. */}
+      <div className={styles.info}>
+        <p className={styles.kicker}>{t('priority.title')}</p>
+        <header className={styles.header}>
+          <HazardScene hazard={alert.hazard} level={alert.level} label={hazardName(alert, t)} />
+          <div>
+            <h2 id="priority-title" className={styles.title}>
+              {hazardName(alert, t)}
+            </h2>
+            <div className={styles.badges}>
+              {/* Color + number + word: the level is never conveyed by color alone. */}
+              <span className={styles.pill} data-testid="alert-level">
+                {alert.level} · {meta.en} / {meta.es}
               </span>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <p className={styles.alertTitle}>{alert.title}</p>
-
-      {alert.official_recommendation && (
-        <div className={styles.officialAdvice} data-testid="priority-official-advice">
-          <strong>{t('alert.officialAdvice')}</strong>
-          <p>{alert.official_recommendation}</p>
-        </div>
-      )}
-
-      <dl className={styles.facts}>
-        <dt>{t('period.label')}</dt>
-        <dd data-testid="priority-period">
-          {periodText(alert, lang, t)}
-          {peak && <span className={styles.sub}>{peak}</span>}
-        </dd>
-        <dt>{t('probability.label')}</dt>
-        <dd data-testid="priority-probability">{probabilityText(alert, t)}</dd>
-        {scope && (
-          <>
-            <dt>{t('scope.label')}</dt>
-            <dd data-testid="priority-scope">
-              {scope}
-              {alert.area_name && <span className={styles.sub}>{alert.area_name}</span>}
-            </dd>
-          </>
-        )}
-        <dt>{t('alert.sourceLabel')}</dt>
-        <dd>
-          {alert.source}
-          {issued && <span className={styles.sub}>{issued}</span>}
-        </dd>
-      </dl>
-
-      <div className={styles.recs} data-testid="priority-recs">
-        <h3 className={styles.recsTitle}>{t('recs.title')}</h3>
-        <div className={styles.phases} role="group" aria-label={t('recs.phase')}>
-          {PHASES.map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={styles.phase}
-              aria-pressed={p === phase}
-              onClick={() => pickPhase(p)}
-            >
-              {t(`alert.${p}`)}
-            </button>
-          ))}
-        </div>
-        {items.length > 0 ? (
-          <>
-            <p className={styles.step} aria-live="polite" data-testid="priority-step">
-              {items[safeIndex]}
-            </p>
-            <div className={styles.stepper}>
-              <button type="button" onClick={() => setIndex(safeIndex - 1)} disabled={safeIndex === 0}>
-                {t('recs.prev')}
-              </button>
-              <span>{t('recs.position', { n: safeIndex + 1, total: items.length })}</span>
-              <button
-                type="button"
-                onClick={() => setIndex(safeIndex + 1)}
-                disabled={safeIndex >= items.length - 1}
-              >
-                {t('recs.next')}
-              </button>
+              <span className={`${styles.tag} ${alert.kind === 'official' ? styles.official : styles.estimated}`}>
+                {alert.kind === 'official' ? t('alert.official') : t('alert.estimated')}
+              </span>
+              {alert.intensity && (
+                <span className={styles.tag} data-testid="intensity-chip">
+                  {t('priority.intensity')}: {t(`intensity.${alert.intensity}`)}
+                </span>
+              )}
             </div>
-            {recommendations && (
-              <p className={styles.sub}>{t('alert.recsSource', { source: recommendations.source })}</p>
-            )}
-          </>
-        ) : (
-          <p className={styles.sub}>{t('recs.none')}</p>
+          </div>
+        </header>
+
+        <p className={styles.alertTitle}>{alert.title}</p>
+
+        {alert.official_recommendation && (
+          <div className={styles.officialAdvice} data-testid="priority-official-advice">
+            <strong>{t('alert.officialAdvice')}</strong>
+            <p>{alert.official_recommendation}</p>
+          </div>
         )}
+
+        <dl className={styles.facts}>
+          <dt>{t('period.label')}</dt>
+          <dd data-testid="priority-period">
+            {periodText(alert, lang, t)}
+            {peak && <span className={styles.sub}>{peak}</span>}
+          </dd>
+          <dt>{t('probability.label')}</dt>
+          <dd data-testid="priority-probability">{probabilityText(alert, t)}</dd>
+          {scope && (
+            <>
+              <dt>{t('scope.label')}</dt>
+              <dd data-testid="priority-scope">
+                {scope}
+                {alert.area_name && <span className={styles.sub}>{alert.area_name}</span>}
+              </dd>
+            </>
+          )}
+          <dt>{t('alert.sourceLabel')}</dt>
+          <dd>
+            {alert.source}
+            {issued && <span className={styles.sub}>{issued}</span>}
+          </dd>
+        </dl>
       </div>
 
-      <Link
-        to={`/alert/${encodeURIComponent(alert.id)}`}
-        state={{ alert, country }}
-        className={styles.readAll}
-        data-testid="priority-read-all"
-      >
-        {t('recs.all')}
-      </Link>
+      <div className={styles.side}>
+        <div className={styles.recs} data-testid="priority-recs">
+          <h3 className={styles.recsTitle}>{t('recs.title')}</h3>
+          <div className={styles.phases} role="group" aria-label={t('recs.phase')}>
+            {PHASES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={styles.phase}
+                aria-pressed={p === phase}
+                onClick={() => pickPhase(p)}
+              >
+                {t(`alert.${p}`)}
+              </button>
+            ))}
+          </div>
+          {items.length > 0 ? (
+            <>
+              <RecsCarousel key={phase} items={items} index={safeIndex} onIndexChange={setIndex} />
+              {recommendations && (
+                <p className={styles.sub}>{t('alert.recsSource', { source: recommendations.source })}</p>
+              )}
+            </>
+          ) : (
+            <p className={styles.sub}>{t('recs.none')}</p>
+          )}
+        </div>
+
+        <Link
+          to={`/alert/${encodeURIComponent(alert.id)}`}
+          state={{ alert, country }}
+          className={styles.readAll}
+          data-testid="priority-read-all"
+        >
+          {t('recs.all')}
+          <span aria-hidden="true"> →</span>
+        </Link>
+      </div>
     </section>
   )
 }
