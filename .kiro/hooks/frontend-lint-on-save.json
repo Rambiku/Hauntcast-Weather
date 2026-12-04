@@ -1,0 +1,14 @@
+{
+    "version":  "v1",
+    "hooks":  [
+                  {
+                      "name":  "Lint the frontend on save",
+                      "trigger":  "PostFileSave",
+                      "matcher":  "frontend[/\\\\]src[/\\\\].+\\.(ts|tsx)$",
+                      "action":  {
+                                     "type":  "command",
+                                     "command":  "npm --prefix frontend run lint"
+                                 }
+                  }
+              ]
+}

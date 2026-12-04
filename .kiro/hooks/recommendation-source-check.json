@@ -1,0 +1,14 @@
+{
+    "version":  "v1",
+    "hooks":  [
+                  {
+                      "name":  "Check that every recommendation cites an official source",
+                      "trigger":  "PostFileSave",
+                      "matcher":  "supabase[/\\\\]seed_recommendations\\.sql$",
+                      "action":  {
+                                     "type":  "agent",
+                                     "prompt":  "supabase/seed_recommendations.sql was just saved. Verify that every row has a title in the form Phase, country code, source, where Phase is Before, During or After, the country code is PE, US or MX, and the source is one of INDECI, CENEPRED, Ready.gov, FEMA, CENAPRED or Proteccion Civil. List rows that break this rule or cite no source. Also check that every MVP hazard slug in apps/weather/constants.py has Before, During and After rows for PE, US and MX, and list the gaps. Only report: do not change the data without asking. Do not run git commit or git push."
+                                 }
+                  }
+              ]
+}

@@ -250,3 +250,24 @@ espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.
 - La caché de 0,05° (varios km en Arequipa) servía la respuesta de un punto como si fuera de otro. Ahora la respuesta usa 4 decimales y el nombre del lugar una celda aparte de 0,1°.
 - El nombre del peligro "Extreme UV radiation" contradecía un nivel 2; el texto visible ahora es "UV radiation".
 **Números:** backend 12 archivos de test en verde (incluye 49 de `test_geo.py` y 147 de Open-Meteo); frontend 153 tests; Lighthouse accesibilidad 100 en móvil y escritorio.
+
+---
+
+## 2026-12-03
+
+### Revisión de M5 y hooks de Kiro
+
+**Revisión del frontend de Luciana (sin spec, directo):** Kiro instaló dependencias, corrió las pruebas y abrió la app en Chrome sin interfaz para ver la pantalla real. Resultados: 809 tests del backend y 153 del frontend en verde, build y lint sin errores, sin scroll horizontal a 375 px, y en nivel 3 el bloque "What to do now" aparece antes de la lista de alertas.
+
+**Pruebas que quedaban pendientes en M5 (cerradas):**
+- Con `prefers-reduced-motion: reduce` emulado hay 0 animaciones y 0 transiciones activas, tanto en la pantalla de carga como en la principal. Sin esa preferencia corren el spinner y las dos capas del fondo, así que la prueba distingue ambos casos.
+- La ruta `USE_MOCK = true` devuelve el mock (Arequipa, nivel 3) sin llamar a `fetch`. Se activó solo durante la prueba y se restauró.
+- Sigue pendiente lo que necesita una persona: probar en un celular real y con lector de pantalla.
+
+**Hooks creados en `.kiro/hooks/`** (según la sección 15 del README):
+- `backend-tests-on-save`: al guardar un `.py` de `services/` o `integrations/`, corre los tests sin las propiedades de Hypothesis (773 tests, unos 26 s; la suite completa tarda unos 90 s).
+- `frontend-lint-on-save`: al guardar un `.ts` o `.tsx` de `frontend/src/`, corre `oxlint`.
+- `api-contract-sync` (agente): al guardar `docs/api-contract.md`, compara el contrato con los tipos y mocks del frontend y los alinea. No edita el contrato.
+- `recommendation-source-check` (agente): al guardar `supabase/seed_recommendations.sql`, revisa que cada recomendación cite una fuente oficial y que los peligros MVP tengan antes, durante y después para PE, US y MX.
+
+Los patrones de ruta de los cuatro hooks se probaron contra rutas de ejemplo (con `/` y con `\`). Todavía no se comprobó que Kiro los cargue y los dispare dentro del IDE.
