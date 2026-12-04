@@ -1,0 +1,14 @@
+{
+    "version":  "v1",
+    "hooks":  [
+                  {
+                      "name":  "Run fast backend tests on save (services and integrations)",
+                      "trigger":  "PostFileSave",
+                      "matcher":  "(services|integrations)[/\\\\].+\\.py$",
+                      "action":  {
+                                     "type":  "command",
+                                     "command":  ".venv\\Scripts\\python.exe -m pytest tests -q -x -p no:cacheprovider -k \"not property\""
+                                 }
+                  }
+              ]
+}

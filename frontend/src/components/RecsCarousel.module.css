@@ -1,0 +1,151 @@
+.carousel {
+  margin-top: 0.875rem;
+  border-radius: 0.875rem;
+  outline-offset: 4px;
+}
+
+.viewport {
+  overflow: hidden;
+  border-radius: 0.875rem;
+  /* Vertical scrolling stays native; horizontal drags change the slide. */
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.viewport:active {
+  cursor: grabbing;
+}
+
+.track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.slide {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-height: 6.5rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background:
+    linear-gradient(135deg, var(--accent-soft), transparent 70%),
+    rgb(0 0 0 / 0.2);
+  user-select: none;
+}
+
+.number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  font-weight: 700;
+  box-shadow: 0 0 14px var(--accent-glow);
+}
+
+.text {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.45;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.2);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.arrow svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dots {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* 24px buttons (WCAG target size) with a small visible dot inside. */
+.dot {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dot::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.dot:not(:disabled):hover {
+  box-shadow: none;
+}
+
+.dot:hover::before {
+  background: var(--text-muted);
+}
+
+.dot[aria-current='step']::before {
+  width: 1.4rem;
+  background: var(--accent);
+}
+
+.position {
+  flex: none;
+  min-width: 3.5rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+:global(html[data-calm='true']) .track {
+  transition: none;
+}

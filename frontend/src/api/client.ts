@@ -1,4 +1,5 @@
 import riskMock from '../mocks/risk.json'
+import { buildDemoRisk, demoParams } from '../lib/demo'
 import type {
   LocationResult,
   RecommendationResponse,
@@ -69,6 +70,18 @@ export async function fetchRisk(
 ): Promise<RiskResponse> {
   if (USE_MOCK) {
     return riskMock as unknown as RiskResponse
+  }
+  const demo = demoParams()
+  if (demo) {
+    let rec = null
+    if (demo.hazard) {
+      try {
+        rec = await fetchRecommendations(demo.hazard, 'PE')
+      } catch {
+        // No recommendations for this hazard: the demo still shows the scene.
+      }
+    }
+    return buildDemoRisk(demo, rec)
   }
   const params: Record<string, string> = { lat: round5(lat), lon: round5(lon) }
   if (options.refresh) params.refresh = 'true'

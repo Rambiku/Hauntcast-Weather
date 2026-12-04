@@ -1,32 +1,165 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.25rem 1.5rem;
+  border: 1.5px solid color-mix(in srgb, var(--badge-color) 75%, transparent);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 12% 40%, color-mix(in srgb, var(--badge-color) 22%, transparent), transparent 60%),
+    var(--surface);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow:
+    var(--glass-shadow),
+    0 0 30px color-mix(in srgb, var(--badge-color) 35%, transparent);
+}
+
+.kicker {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .badge {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
-  border-radius: 1rem;
-  background: var(--badge-color);
-  color: var(--badge-text);
+}
+
+.icon {
+  flex: none;
+  width: clamp(3.75rem, 6vw, 4.75rem);
+  height: clamp(3.75rem, 6vw, 4.75rem);
+  color: var(--badge-color);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--badge-color) 70%, transparent));
 }
 
 .number {
-  font-size: 3rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--badge-color);
+  color: var(--badge-text);
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1;
-  min-width: 1.5ch;
-  text-align: center;
 }
 
 .labels {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .en {
-  font-size: 1.5rem;
+  font-family: var(--font-title);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
   font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .es {
-  font-size: 0.9rem;
-  opacity: 0.95;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+/* Which hazard causes this level. */
+.main {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-top: 1rem;
+  padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--badge-color) 40%, transparent);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--badge-color) 12%, rgb(0 0 0 / 0.2));
+}
+
+.mainArt {
+  flex: none;
+}
+
+.mainArt figcaption {
+  display: none;
+}
+
+.mainArt figure > span[role='img'] {
+  width: 4rem;
+  border-radius: 0.5rem;
+}
+
+.mainArt [data-testid='hazard-emoji'] {
+  font-size: 2.25rem;
+}
+
+.mainText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mainKicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mainName {
+  font-family: var(--font-title);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  /* Plain text color keeps the contrast for dark level colors (red, green); the level color is the glow. */
+  color: var(--text);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--badge-color) 70%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.skulls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.skullLit,
+.skullDim {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.skullLit {
+  color: var(--badge-color);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--badge-color) 80%, transparent));
+}
+
+.skullDim {
+  color: color-mix(in srgb, var(--text-muted) 28%, transparent);
+}
+
+.skullsLabel {
+  margin-left: 0.25rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.advice {
+  margin: 0.875rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--badge-color) 30%, transparent);
+  color: var(--text-muted);
 }

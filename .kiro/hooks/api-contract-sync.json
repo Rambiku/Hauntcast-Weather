@@ -1,0 +1,14 @@
+{
+    "version":  "v1",
+    "hooks":  [
+                  {
+                      "name":  "Keep frontend types and mocks in sync with the API contract",
+                      "trigger":  "PostFileSave",
+                      "matcher":  "docs[/\\\\]api-contract\\.md$",
+                      "action":  {
+                                     "type":  "agent",
+                                     "prompt":  "docs/api-contract.md was just saved. Compare its response shapes with frontend/src/types/api.ts, the mocks in frontend/src/mocks and the views in apps/alerts/views.py, apps/locations/views.py and apps/recommendations/views.py. List every difference. Update the TypeScript types and the mocks so they follow the contract exactly, then run npm --prefix frontend run build and report the result. Do not edit docs/api-contract.md itself: it only changes through a pull request approved by both teammates. Do not run git commit or git push."
+                                 }
+                  }
+              ]
+}

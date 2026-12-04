@@ -170,7 +170,7 @@ export function AlertDetailScreen() {
         <p role="alert">{t('error.detail', { message: recsState.message })}</p>
       )}
       {recsState.status === 'ready' && (
-        <div data-testid="recommendations">
+        <div className={styles.recs} data-testid="recommendations">
           <Phase title={t('alert.before')} items={recsState.recs.before} />
           <Phase title={t('alert.during')} items={recsState.recs.during} />
           <Phase title={t('alert.after')} items={recsState.recs.after} />

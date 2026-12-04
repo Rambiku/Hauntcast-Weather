@@ -27,13 +27,13 @@ Verification evidence (2026-12-02):
 | 5 | `<RiskBadge>` component | Luciana | Done |
 | 6 | `<HazardScene>` component | Luciana | Done |
 | 7 | `<AlertCard>` and routing | Luciana | Done |
-| 8 | Main screen (mocks) | Luciana | One item pending |
+| 8 | Main screen (mocks) | Luciana | Done |
 | 9 | Language context and i18n | Luciana | Done |
 | 10 | Alert detail screen | Gabriel | Done |
 | 11 | Error and empty states | Gabriel | Done |
 | 12 | Connect real API (Milestone B) | Gabriel | Done |
 | 13 | Level-rise in-app banner | Gabriel | Done |
-| 14 | Responsiveness and accessibility | both | Two items pending |
+| 14 | Responsiveness and accessibility | both | One item pending |
 | 15 | Frontend tests (Vitest + RTL) | both | Done |
 
 ---
@@ -112,11 +112,12 @@ Verification evidence (2026-12-02):
 
 ## Task 8 · Main screen (mocks)
 
-- [ ] Renders with mock data when `USE_MOCK = true`. **Pending:** the switch is
-  a compile-time constant, so no automated test exercises it (tests mock
-  `fetchRisk` instead). To verify: set `USE_MOCK = true`, run `npm run dev`
-  without the backend, allow location and confirm "Arequipa, Peru" level 3
-  appears; then restore `false`.
+- [x] Renders with mock data when `USE_MOCK = true`. Verified on 2026-12-03: with the
+  switch temporarily set to `true`, `fetchRisk` returned `src/mocks/risk.json`
+  (Arequipa, level 3) for two distant coordinate pairs without calling `fetch`;
+  the same mock rendered in headless Chrome shows "Arequipa, Peru" level 3.
+  The switch was restored to `false` (`git diff` is clean). It stays a
+  compile-time constant, so no permanent test covers it.
 - [x] Layout order: location → badge → "What to do now" (level ≥ 3) → alert
   cards → source warnings → calm state (test checks DOM order).
 - [x] "What to do now" comes before the alert list and any decoration.
@@ -196,11 +197,13 @@ Task 12. Lighthouse 13.7.0, accessibility category only.
 - [x] Keyboard: every Tab stop on those screens shows a visible focus
   indicator (`:focus-visible` with a ≥ 2 px outline) and every focusable element
   is at least 24 × 24 px.
-- [ ] `prefers-reduced-motion` suppresses all CSS transitions and animations.
-  **Pending:** the rule exists in `index.css` and `HazardScene.module.css` but
-  was not exercised in a browser. To verify: DevTools → Rendering → "Emulate CSS
-  media feature prefers-reduced-motion: reduce", throttle the network and
-  confirm the loading spinner does not rotate.
+- [x] `prefers-reduced-motion` suppresses all CSS transitions and animations.
+  Verified on 2026-12-03 in headless Chrome (Puppeteer) against the production build,
+  with the preference emulated and the API scripted. With `reduce`: 0 running
+  animations and 0 non-zero transitions on the loading screen (spinner) and on
+  the main screen (375 px). Without it (control): the loading spinner and the 2
+  background tracks are running. The headless run does not replace a check in
+  a real browser.
 - [x] Lighthouse accessibility ≥ 85 on the main screen: **100** in navigation
   mode (mobile and desktop) and in snapshot mode for the main (EN/ES), detail
   (EN/ES), calm, error, city-search and search-results states. Caveats: the
@@ -235,5 +238,5 @@ Task 12. Lighthouse 13.7.0, accessibility category only.
 7. [x] `npm test` passes.
 8. [x] `python manage.py check` passes.
 
-Open items before closing M5: Task 8 (`USE_MOCK` path) and the two pending
-checks in Task 14 (reduced motion, real device and screen reader).
+Open item before closing M5: the manual check in Task 14 (real phone and screen
+reader). It needs a person; it cannot be run from a script.

@@ -1,0 +1,120 @@
+.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+/* Animated groups rotate and scale around their own box; SVG transform
+   attributes elsewhere keep the default view-box origin. */
+.wobble, .flee, .shiver, .spin, .wilt, .flame, .rock, .bend, .mercury {
+  transform-box: fill-box;
+}
+
+/* Quake */
+.quake { animation: quake 1.6s ease-in-out infinite; transform-origin: center; transform-box: view-box; }
+.wobble { animation: wobble 0.4s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.crack { stroke-dasharray: 40; animation: crack 1.6s ease-out infinite; }
+.shockLines { animation: blink 0.8s steps(2) infinite; }
+
+/* Rain, storm, flood */
+.rain path { animation: fall 0.6s linear infinite; }
+.glow { animation: glow 1s ease-in-out infinite alternate; }
+.bolt { opacity: 0; animation: bolt 3s linear infinite; }
+.waterRise { animation: rise 4s ease-in-out infinite alternate; transform-box: view-box; }
+.wave { animation: waveShift 2s linear infinite; transform-box: view-box; }
+.bob { animation: bob 2s ease-in-out infinite; }
+
+/* Huayco: mud flows down the ravine and a person moves away. */
+.mudflow { stroke-dasharray: 10 8; animation: mudflow 0.9s linear infinite; }
+.rock { animation: rock 2.4s ease-in infinite; transform-origin: center; }
+.flee { animation: flee 1.2s ease-in-out infinite alternate; transform-origin: center; }
+
+/* Cold */
+.shiver { animation: shiver 0.12s linear infinite alternate; }
+.snow text { animation: snow 3s linear infinite; }
+
+/* Heat and UV */
+.spin { animation: spin 14s linear infinite; transform-origin: center; }
+.burn { animation: glow 1.4s ease-in-out infinite alternate; }
+.heatWaves { animation: waver 1.2s ease-in-out infinite alternate; }
+.melt { animation: melt 4s ease-in infinite; transform-origin: 50% 100%; }
+.wilt { animation: wilt 3s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.uvRays { animation: dash 1s linear infinite; }
+
+/* Wind */
+.gust { stroke-dasharray: 70; animation: gust 1.4s linear infinite; }
+.blown { animation: blown 1.8s ease-in-out infinite; }
+
+/* Fire and fog */
+.flame { animation: flame 0.5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.ember { animation: glow 0.7s ease-in-out infinite alternate; }
+.fogDrift { animation: fogDrift 6s ease-in-out infinite alternate; transform-box: view-box; }
+.blink { animation: blinkEyes 4s steps(1) infinite; }
+
+@keyframes quake {
+  0%, 50%, 100% { transform: translate(0, 0); }
+  55% { transform: translate(-2px, 1px) rotate(-1deg); }
+  60% { transform: translate(2px, -1px) rotate(1deg); }
+  65% { transform: translate(-2px, 0) rotate(-0.6deg); }
+  70% { transform: translate(1px, 1px); }
+}
+@keyframes wobble { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes crack { 0%, 45% { stroke-dashoffset: 40; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes blink { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fall { from { transform: translate(0, -6px); opacity: 0.2; } to { transform: translate(-3px, 26px); opacity: 1; } }
+@keyframes glow { from { opacity: 0.6; } to { opacity: 1; } }
+@keyframes bolt { 0%, 70% { opacity: 0; } 72%, 76% { opacity: 1; } 74% { opacity: 0.2; } 80%, 100% { opacity: 0; } }
+@keyframes rise { from { transform: translateY(6px); } to { transform: translateY(-8px); } }
+@keyframes waveShift { from { transform: translateX(0); } to { transform: translateX(-40px); } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+@keyframes mudflow { to { stroke-dashoffset: -36; } }
+@keyframes rock {
+  0% { transform: translate(-4px, -30px) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(14px, 34px) rotate(360deg); opacity: 0.2; }
+}
+@keyframes flee {
+  from { transform: translate(-3px, 0) rotate(-8deg); }
+  to { transform: translate(3px, -3px) rotate(8deg); }
+}
+@keyframes shiver { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
+@keyframes snow { from { transform: translateY(-10px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(70px); opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes waver { from { transform: translateY(0) scaleX(1); } to { transform: translateY(-3px) scaleX(1.06); } }
+@keyframes melt { 0% { transform: scaleY(1); } 80% { transform: scaleY(0.35); } 100% { transform: scaleY(0.35); opacity: 0; } }
+@keyframes wilt { from { transform: rotate(0); } to { transform: rotate(8deg) translateY(2px); } }
+@keyframes dash { to { stroke-dashoffset: -14; } }
+@keyframes gust { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }
+@keyframes blown {
+  0% { transform: translate(-6px, 0) rotate(-8deg); }
+  50% { transform: translate(10px, -4px) rotate(14deg); }
+  100% { transform: translate(-6px, 0) rotate(-8deg); }
+}
+@keyframes flame { from { transform: scale(1, 1); } to { transform: scale(0.85, 1.15); } }
+@keyframes fogDrift { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+@keyframes blinkEyes { 0%, 80% { opacity: 1; } 82%, 86% { opacity: 0; } 88%, 100% { opacity: 1; } }
+
+/* Heat, wind, fire and fog extras */
+.mercury { transform-origin: 50% 100%; animation: mercury 2.4s ease-in-out infinite alternate; }
+.bend { transform-origin: 50% 100%; animation: bend 1.4s ease-in-out infinite alternate; }
+.smoke { animation: smoke 3s ease-in-out infinite alternate; }
+.lights { animation: glow 0.8s ease-in-out infinite alternate; }
+
+@keyframes mercury { from { transform: scaleY(0.6); } to { transform: scaleY(1); } }
+@keyframes bend { from { transform: rotate(-4deg); } to { transform: rotate(-16deg); } }
+@keyframes smoke { from { transform: translateY(2px); opacity: 0.4; } to { transform: translateY(-4px); opacity: 0.75; } }
+
+/* Reduced motion (button, set on <html>) and the OS setting both stop every scene. */
+:global(html[data-calm='true']) .art *,
+:global(html[data-calm='true']) .art {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art,
+  .art * {
+    animation: none !important;
+  }
+}
