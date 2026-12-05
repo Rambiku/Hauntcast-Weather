@@ -7,13 +7,19 @@ import { useTranslation } from '../hooks/useTranslation'
 import { describeError } from '../hooks/useRisk'
 import { loadRisk } from '../lib/riskStore'
 import {
+  alertDescription,
   hazardName,
   issuedText,
+  kindLabel,
   peakText,
   periodText,
   probabilityText,
   scopeText,
+  sourceName,
 } from '../lib/alertInfo'
+import { buildDemoRisk, demoParams, demoSearch, isSimulated } from '../lib/demo'
+import { findNoticeAlert } from '../lib/placeLevels'
+import { localizedActions } from '../lib/recommendations'
 import type { HazardAlert, Recommendation } from '../types/api'
 import styles from './AlertDetailScreen.module.css'
 
@@ -52,9 +58,20 @@ export function AlertDetailScreen() {
   const stored = useMemo(() => loadRisk(), [])
   const alert = useMemo<HazardAlert | undefined>(() => {
     if (state.alert && state.alert.id === id) return state.alert
-    return stored?.alerts.find((a) => a.id === id)
+    const known = stored?.alerts.find((a) => a.id === id)
+    if (known) return known
+    // The alert of a saved place's notice (that place is not the one in the saved response).
+    const fromNotice = id ? findNoticeAlert(id) : null
+    if (fromNotice) return fromNotice.alert
+    // A shared or reopened demo link (`?demo=...`) can rebuild its simulated alert.
+    const demo = demoParams()
+    return demo ? buildDemoRisk(demo, null).alerts.find((a) => a.id === id) : undefined
   }, [state.alert, stored, id])
-  const country = state.country ?? stored?.location.country_code
+  const country =
+    state.country ??
+    (alert && id ? findNoticeAlert(id)?.country : undefined) ??
+    stored?.location.country_code ??
+    (alert && isSimulated(alert) ? 'PE' : undefined)
 
   // Recommendations already travel inside the risk response; only call the
   // endpoint when they are missing there.
@@ -87,7 +104,7 @@ export function AlertDetailScreen() {
   if (!alert) {
     return (
       <div className={styles.screen}>
-        <Link to="/" className={styles.back}>
+        <Link to={{ pathname: '/', search: demoSearch() }} className={styles.back}>
           {t('alert.back')}
         </Link>
         <p role="alert">{t('alert.notFound')}</p>
@@ -97,7 +114,7 @@ export function AlertDetailScreen() {
 
   return (
     <article className={styles.screen}>
-      <Link to="/" className={styles.back}>
+      <Link to={{ pathname: '/', search: demoSearch() }} className={styles.back}>
         {t('alert.back')}
       </Link>
 
@@ -111,14 +128,26 @@ export function AlertDetailScreen() {
               {t('priority.intensity')}: {t(`intensity.${alert.intensity}`)}. {t('alert.intensityNote')}
             </p>
           )}
-          <p className={styles.muted}>
-            {alert.kind === 'official' ? t('alert.official.note') : t('alert.estimated.note')}
+          <p className={styles.kindLine}>
+            <span
+              className={`${styles.kindTag} ${isSimulated(alert) ? styles.simulated : ''}`}
+              data-testid="alert-kind"
+            >
+              {kindLabel(alert, t)}
+            </span>
+          </p>
+          <p className={styles.muted} data-testid="alert-kind-note">
+            {isSimulated(alert)
+              ? t('alert.simulated.note')
+              : alert.kind === 'official'
+                ? t('alert.official.note')
+                : t('alert.estimated.note')}
           </p>
         </div>
       </header>
 
       {/* Official text is shown exactly as the source published it. */}
-      <p className={styles.description}>{alert.description}</p>
+      <p className={styles.description}>{alertDescription(alert, t)}</p>
 
       {alert.official_recommendation && (
         <section className={styles.official} data-testid="official-advice">
@@ -149,7 +178,7 @@ export function AlertDetailScreen() {
         <dd data-testid="detail-probability">{probabilityText(alert, t)}</dd>
         <dt>{t('alert.sourceLabel')}</dt>
         <dd>
-          {alert.source}
+          {sourceName(alert, t)}
           {issuedText(alert, lang, t) && <span className={styles.muted}> · {issuedText(alert, lang, t)}</span>}
         </dd>
         {alert.source_url && (
@@ -171,9 +200,9 @@ export function AlertDetailScreen() {
       )}
       {recsState.status === 'ready' && (
         <div className={styles.recs} data-testid="recommendations">
-          <Phase title={t('alert.before')} items={recsState.recs.before} />
-          <Phase title={t('alert.during')} items={recsState.recs.during} />
-          <Phase title={t('alert.after')} items={recsState.recs.after} />
+          <Phase title={t('alert.before')} items={localizedActions(recsState.recs, 'before', lang)} />
+          <Phase title={t('alert.during')} items={localizedActions(recsState.recs, 'during', lang)} />
+          <Phase title={t('alert.after')} items={localizedActions(recsState.recs, 'after', lang)} />
           <p className={styles.muted}>{t('alert.recsSource', { source: recsState.recs.source })}</p>
         </div>
       )}

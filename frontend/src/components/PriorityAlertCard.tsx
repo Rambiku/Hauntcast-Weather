@@ -1,7 +1,19 @@
 import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from '../hooks/useTranslation'
-import { issuedText, hazardName, peakText, periodText, probabilityText, scopeText } from '../lib/alertInfo'
+import {
+  alertTitle,
+  hazardName,
+  issuedText,
+  kindLabel,
+  peakText,
+  periodText,
+  probabilityText,
+  scopeText,
+  sourceName,
+} from '../lib/alertInfo'
+import { demoSearch, isSimulated } from '../lib/demo'
+import { localizedActions } from '../lib/recommendations'
 import { LEVEL_META } from '../lib/levels'
 import type { HazardAlert, Recommendation } from '../types/api'
 import { HazardScene } from './HazardScene'
@@ -26,7 +38,9 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
 
   const meta = LEVEL_META[alert.level]
   const pillStyle = { '--pill-color': meta.color, '--pill-text': meta.textColor } as CSSProperties
-  const items = recommendations?.[phase] ?? []
+  // Chosen at render time: switching language updates the carousel at once.
+  const items = localizedActions(recommendations, phase, lang)
+  const simulated = isSimulated(alert)
   const safeIndex = Math.min(index, Math.max(items.length - 1, 0))
   const scope = scopeText(alert, t)
   const peak = peakText(alert, lang, t)
@@ -58,8 +72,11 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
               <span className={styles.pill} data-testid="alert-level">
                 {alert.level} · {meta.en} / {meta.es}
               </span>
-              <span className={`${styles.tag} ${alert.kind === 'official' ? styles.official : styles.estimated}`}>
-                {alert.kind === 'official' ? t('alert.official') : t('alert.estimated')}
+              <span
+                className={`${styles.tag} ${simulated ? styles.simulated : alert.kind === 'official' ? styles.official : styles.estimated}`}
+                data-testid="alert-kind"
+              >
+                {kindLabel(alert, t)}
               </span>
               {alert.intensity && (
                 <span className={styles.tag} data-testid="intensity-chip">
@@ -70,7 +87,7 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
           </div>
         </header>
 
-        <p className={styles.alertTitle}>{alert.title}</p>
+        <p className={styles.alertTitle}>{alertTitle(alert, t)}</p>
 
         {alert.official_recommendation && (
           <div className={styles.officialAdvice} data-testid="priority-official-advice">
@@ -98,7 +115,7 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
           )}
           <dt>{t('alert.sourceLabel')}</dt>
           <dd>
-            {alert.source}
+            {sourceName(alert, t)}
             {issued && <span className={styles.sub}>{issued}</span>}
           </dd>
         </dl>
@@ -133,7 +150,7 @@ export function PriorityAlertCard({ alert, country, recommendations }: PriorityA
         </div>
 
         <Link
-          to={`/alert/${encodeURIComponent(alert.id)}`}
+          to={{ pathname: `/alert/${encodeURIComponent(alert.id)}`, search: demoSearch() }}
           state={{ alert, country }}
           className={styles.readAll}
           data-testid="priority-read-all"

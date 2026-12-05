@@ -24,7 +24,12 @@ translated summary alongside it, while keeping the source text available.
 | GET | `/api/v1/locations/resolve` | Resolve coordinates to country, region and city | M2 |
 | GET | `/api/v1/locations/search` | Search cities by name | M2 |
 | GET | `/api/v1/hazards` | Hazard catalog (slug, English name, group, mvp flag) | M1 |
-| GET | `/api/v1/recommendations` | What to do before, during and after for a hazard | M1 |
+| GET | `/api/v1/recommendations` | What to do before, during and after for a hazard (English + Spanish) | M1, M8 |
+| GET | `/api/v1/push/config` | Whether Web Push is available and the public VAPID key | M7 |
+| POST | `/api/v1/push/subscriptions` | Register this device for risk-rise alerts with the app closed (no account) | M7 |
+| PUT, DELETE | `/api/v1/push/subscriptions/<id>[/places]` | Replace the watched places / turn alerts off (bearer token) | M7 |
+| POST | `/api/v1/push/dispatch` | Scheduler entry point (secret header) | M7 |
+| GET | `/healthz` | Liveness probe for the host (not under `/api/v1`, no Supabase, no providers) | M8 |
 
 ---
 
@@ -98,7 +103,14 @@ translated summary alongside it, while keeping the source text available.
       "before": ["Identify safe evacuation routes.", "..."],
       "during": ["Move away from ravines immediately.", "..."],
       "after":  ["Do not return until authorities confirm it is safe.", "..."],
-      "source": "INDECI"
+      "source": "INDECI",
+      "translations": {
+        "es": {
+          "before": ["Identifica rutas de evacuación seguras.", "..."],
+          "during": ["Aléjate de inmediato de las quebradas.", "..."],
+          "after":  ["No regreses hasta que las autoridades confirmen que es seguro.", "..."]
+        }
+      }
     }
   },
   "emergency_numbers": [
@@ -179,6 +191,8 @@ translated summary alongside it, while keeping the source text available.
 
 ## GET /api/v1/hazards
 
+Only the 23 canonical slugs of `.kiro/steering/hazards.md` are returned. Rows of `weather_categories` with any other code (for example the legacy upper-case codes created before the M1 seed) are left out.
+
 **Response schema:**
 
 ```json
@@ -221,9 +235,26 @@ server process (the catalog does not change between deploys).
   "before": ["Identify safe evacuation routes.", "..."],
   "during": ["Move away from ravines immediately.", "..."],
   "after":  ["Do not return until authorities confirm it is safe.", "..."],
-  "source": "INDECI"
+  "source": "INDECI",
+  "translations": {
+    "es": {
+      "before": ["Identifica rutas de evacuación seguras.", "..."],
+      "during": ["Aléjate de inmediato de las quebradas.", "..."],
+      "after":  ["No regreses hasta que las autoridades confirmen que es seguro.", "..."]
+    }
+  }
 }
 ```
+
+**Translations (`translations.es`).** The English lists (`before`, `during`, `after`) and
+`source` are unchanged. `translations.es` has the same three phases with the **same order and
+length**: item `i` of `translations.es.during` is the Spanish text of item `i` of `during`.
+An action with no Spanish text (the `description_es` column is `NULL` or blank, or the column
+does not exist yet because the migration was not applied) repeats its **English** text in that
+position, so the client never receives holes and can switch language without asking again.
+The same object is returned inside `/api/v1/risk` -> `recommendations.<slug>`; both endpoints
+build it in `RecommendationRepository`. `official_recommendation` of an alert is **not**
+translated: it is shown in the language the provider published it.
 
 **Error responses:**
 
@@ -234,13 +265,103 @@ server process (the catalog does not change between deploys).
 | 400 | `{"error": "Invalid hazard slug"}` | `hazard` not in the 23 canonical slugs |
 | 400 | `{"error": "Invalid country code"}` | `country` not matching `[A-Z]{2}` |
 | 404 | `{"error": "No recommendations found", "hazard": "...", "country": "..."}` | No data for this combination |
-| 503 | `{"error": "Data source unavailable", "detail": "..."}` | Supabase unreachable |
+| 503 | `{"error": "Data source unavailable", "detail": "Supabase request failed"}` | Supabase unreachable. `detail` is a fixed message; the real error goes to the server log, never to the response. |
 
 **Implementation note:** recommendations are stored as individual rows in
 `prevention_recommendations`. The `title` column encodes phase, country and source as
 `"Before · PE · INDECI"`. The repository resolves the category UUID from
 `weather_categories.code`, filters by country token and groups rows into the
 `before` / `during` / `after` lists returned here.
+
+---
+
+## GET /healthz
+
+Liveness probe for Render (`healthCheckPath: /healthz`). It lives outside `/api/v1`.
+
+```json
+{ "status": "ok" }
+```
+
+It answers `200` while Django is running, answers `HEAD`, and never touches Supabase or a
+weather provider, so an outage of an external service cannot make the host restart a healthy
+process. It is exempt from the HTTPS redirect. Dependency problems are reported by
+`/api/v1/risk` in `sources_status`. The former `/api/v1/locations/test-connection/` diagnostic
+endpoint (it returned table rows and raw exception text) was removed in M8.
+
+---
+
+## Saved places and risk-rise alerts (M7)
+
+**No account is needed.** Saved places live in the browser (`localStorage`, key `hauntcast.places`: stable id `<CC>:<lat 2dp>:<lon 2dp>`, name, region, country, coordinates rounded to 3 decimals, save time; at most 10). They are personal to the device and are **not** the Supabase table `locations`, which is the backend's shared cache of resolved places. The API is only involved for alerts with the app closed.
+
+**When is a place's level "risen"?** One rule, implemented in the browser (`frontend/src/lib/placeLevels.ts`) and in the backend (`services/notification_service.py`) and tested with one shared file, `tests/fixtures/place_level_cases.json`. The reference is the last *valid* level of the place; the first valid reading sets it.
+
+| Reading | Result |
+|---|---|
+| Request failed, or demo (`source: "demo"`) data | ignored: reference unchanged, never a notice |
+| **Complete** (the request worked, at least one provider reported, every provider ok; `recommendations` and `emergency_numbers` do not count) | `overall_level` is compared with the reference: higher = **rise (the only case that notifies)**, lower = reference lowered silently, equal = nothing. With no reference it sets one. |
+| **Degraded** (some provider not ok) | `overall_level` is NOT used (the engine raises it to 2 when a source failed and nothing was found). Only the highest level among its real alerts counts, and only to RAISE the reference. With no reference it sets nothing. |
+
+A notice is created after the reference is written, so reading the same answer again (retry, refetch, second tab) is "equal". In the browser, the same jump for the same place inside 10 minutes is the same rise. The browser monitors saved places on every screen (dashboard, alert detail, `/scenes`): on the dashboard it reuses the `/api/v1/risk` answer the screen loaded for the place it shows, and it queries each saved place at most once every 10 minutes, one query at a time.
+
+### Web Push endpoints (all under `/api/v1/push/`)
+
+Web Push needs VAPID keys on the server and the M7 push tables. It is **off in the first deploy**: without the keys `config` answers `enabled: false`, the app never asks for notification permission, `subscriptions` and `dispatch` answer 503 without touching the database (the push tables may not exist yet), and everything else about M7 keeps working (notices while the app is open).
+
+`GET /api/v1/push/config` -> `{"enabled": true, "public_key": "<base64url VAPID public key>"}` (`public_key` is `null` when disabled).
+
+`POST /api/v1/push/subscriptions`
+
+```json
+{
+  "subscription": { "endpoint": "https://fcm.googleapis.com/fcm/send/...", "keys": { "p256dh": "...", "auth": "..." } },
+  "lang": "es",
+  "places": [
+    { "key": "PE:-16.41:-71.54", "name": "Arequipa", "region": "Arequipa", "country_code": "PE",
+      "lat": -16.409, "lon": -71.537, "level": 2 }
+  ]
+}
+```
+
+| Status | Meaning |
+|---|---|
+| `201 {"id", "token", "places"}` | New device. `token` is shown **once**; only its SHA-256 is stored. Keep it to manage this device. |
+| `200 {"id", "token", "places"}` | Same endpoint registered again with the same `keys.auth` (proof of possession): a new token is issued, the old one stops working. |
+| `403` | The endpoint exists with another `auth`. |
+| `400 {"error"}` | Invalid body: endpoint must be `https`, on the push-service allowlist (`PUSH_ENDPOINT_HOSTS`), without credentials, IP literal or unusual port; at most 10 places; `key` `^[A-Za-z0-9:._-]{1,80}$` and unique; `country_code` `^[A-Z]{2}$`; coordinates in range; `level` null or 0-4; `lang` `en`/`es`; body at most 64 KB. |
+| `503 {"error": "Push alerts are not configured"}` | No VAPID keys on the server. |
+
+`PUT /api/v1/push/subscriptions/<id>/places` with `Authorization: Bearer <token>`, body `{"lang": "es", "places": [...]}`: replaces the watched places and keeps the stored level of the places that stay. `200 {"places": n}`.
+
+`DELETE /api/v1/push/subscriptions/<id>` with the bearer token: turns alerts off for the device. `204`. Unknown id `404`; wrong or missing token `401`.
+
+`POST /api/v1/push/dispatch` with header `X-Dispatch-Token: <PUSH_DISPATCH_TOKEN>`: runs one dispatch (see below) and answers `200`
+
+```json
+{ "checked": 12, "notified": 1, "rises": 1, "skipped_degraded": 2, "failed_queries": 0,
+  "send_failures": 0, "removed_subscriptions": 0, "budget_exhausted": false, "elapsed_seconds": 8.4 }
+```
+
+`503` when `PUSH_DISPATCH_TOKEN` or the VAPID keys are not set, `401` for a missing or wrong token. It is meant for a scheduler, not for browsers.
+
+**Dispatch.** Places are checked oldest first inside a time budget (`PUSH_DISPATCH_BUDGET_SECONDS`, default 20 s, below Gunicorn's 30 s worker timeout), one engine call per distinct place, using the same rule. A rise is first *claimed* with a compare-and-set update of the stored level and only the run that wins the claim sends, so retries and overlapping runs do not duplicate a push. A retryable send failure (timeout, 429, 5xx) rolls the claim back so the next run sends once. `404`/`410` from the push service delete the subscription. The push carries `{title, body, tag: "place-<key>", url: "/?place=<key>", level, previous_level}` in the language of the subscription and uses a `Topic` so a newer notice for a place replaces an older undelivered one. The payload never contains tokens or keys.
+
+**Storage.** New tables `push_subscriptions` and `push_watched_places` (RLS enabled, no policies, `REVOKE ALL` from `anon` and `authenticated`: only Django with the server key reads or writes them). The account tables `profiles`, `user_locations` and `notifications` need `auth.users` and `weather_alerts`, do not fit a device without an account, and stay unused until an optional login exists.
+
+## Errors never expose internals
+
+503 bodies (`Data source unavailable`, `Risk engine unavailable`) carry a **fixed** `detail`
+(`Supabase request failed`, `Unexpected error`). In `/api/v1/risk`, `sources_status[].error` for
+`recommendations` and `emergency_numbers` is `Data source unavailable`. Exception text is logged
+on the server only.
+
+## Demo (simulated) alerts
+
+The frontend can simulate an alert with `?demo=<slug>&level=<0-4>&also=<slug:level,...>`; it
+never comes from this API. A simulated alert is recognised by `source === "demo"` and is shown
+as "Simulated"/"Simulada" (never as official or estimated). The query parameters are kept when
+opening an alert and when going back.
 
 ---
 

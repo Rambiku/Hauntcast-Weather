@@ -127,3 +127,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+.simulated {
+  color: #fcd34d;
+  border-style: dashed;
+}

@@ -1,6 +1,7 @@
 # core/exceptions.py
 from __future__ import annotations
 
+import logging
 from functools import wraps
 from typing import Callable
 
@@ -8,6 +9,8 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from core.supabase_client import SupabaseNotConfiguredError
+
+logger = logging.getLogger(__name__)
 
 
 def handle_supabase_unavailable(view_func: Callable) -> Callable:
@@ -59,10 +62,13 @@ def handle_supabase_unavailable(view_func: Callable) -> Callable:
             is_httpx = HttpxError is not None and isinstance(exc, HttpxError)
 
             if is_postgrest or is_httpx:
+                # The real error (table names, SQL codes, URLs) stays in the server log;
+                # the client only learns that the data source failed.
+                logger.error("Supabase request failed: %s", exc)
                 return Response(
                     {
                         "error": "Data source unavailable",
-                        "detail": str(exc),
+                        "detail": "Supabase request failed",
                     },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )

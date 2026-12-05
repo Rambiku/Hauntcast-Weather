@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from '../hooks/useTranslation'
 import { LEVEL_META } from '../lib/levels'
-import { hazardName, periodText, scopeText } from '../lib/alertInfo'
+import { hazardName, kindLabel, periodText, scopeText, sourceName } from '../lib/alertInfo'
+import { demoSearch, isSimulated } from '../lib/demo'
 import type { HazardAlert } from '../types/api'
 import { HazardScene } from './HazardScene'
 import styles from './AlertCard.module.css'
@@ -24,7 +25,7 @@ export function AlertCard({ alert, country, compact = false }: AlertCardProps) {
 
   return (
     <Link
-      to={`/alert/${encodeURIComponent(alert.id)}`}
+      to={{ pathname: `/alert/${encodeURIComponent(alert.id)}`, search: demoSearch() }}
       state={{ alert, country }}
       className={`${styles.card} ${compact ? styles.compact : ''}`}
       data-testid="alert-card"
@@ -38,15 +39,16 @@ export function AlertCard({ alert, country, compact = false }: AlertCardProps) {
             {alert.level} · {meta.en} / {meta.es}
           </span>
           <span
-            className={`${styles.kind} ${alert.kind === 'official' ? styles.official : styles.estimated}`}
+            className={`${styles.kind} ${isSimulated(alert) ? styles.simulated : alert.kind === 'official' ? styles.official : styles.estimated}`}
+            data-testid="alert-kind"
           >
-            {alert.kind === 'official' ? t('alert.official') : t('alert.estimated')}
+            {kindLabel(alert, t)}
           </span>
         </div>
         {!compact && (
           <>
             <p className={styles.meta}>
-              {t('alert.source', { source: alert.source })} · {periodText(alert, lang, t)}
+              {t('alert.source', { source: sourceName(alert, t) })} · {periodText(alert, lang, t)}
             </p>
             {scopeText(alert, t) && <p className={styles.meta}>{scopeText(alert, t)}</p>}
           </>

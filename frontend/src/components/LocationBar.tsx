@@ -1,6 +1,7 @@
 import { useTranslation } from '../hooks/useTranslation'
 import type { LocationOrigin, PositionError } from '../hooks/useLocation'
 import { formatAccuracy } from '../lib/geo'
+import { PLACES_LIMIT } from '../lib/places'
 import styles from './LocationBar.module.css'
 
 interface LocationBarProps {
@@ -10,6 +11,8 @@ interface LocationBarProps {
   refreshing: boolean
   refreshError: PositionError | null
   onUpdate: () => void
+  /** Save / remove this place (hidden when absent, for example in demo mode). */
+  save?: { saved: boolean; disabled: boolean; onToggle: () => void }
 }
 
 export function LocationBar({
@@ -19,6 +22,7 @@ export function LocationBar({
   refreshing,
   refreshError,
   onUpdate,
+  save,
 }: LocationBarProps) {
   const { t } = useTranslation()
   const accuracy = origin === 'gps' && accuracyM !== null ? formatAccuracy(accuracyM) : ''
@@ -42,6 +46,19 @@ export function LocationBar({
           )}
         </p>
       </div>
+      {save && (
+        <button
+          type="button"
+          className={styles.save}
+          aria-pressed={save.saved}
+          onClick={save.onToggle}
+          disabled={save.disabled}
+          data-testid="save-place"
+        >
+          <span aria-hidden="true">{save.saved ? '★ ' : '☆ '}</span>
+          {save.saved ? t('places.unsave') : t('places.save')}
+        </button>
+      )}
       <button type="button" className={styles.update} onClick={onUpdate} disabled={refreshing}>
         {refreshing
           ? t('location.updating')
@@ -49,6 +66,11 @@ export function LocationBar({
             ? t('location.back')
             : t('location.update')}
       </button>
+      {save?.disabled && !save.saved && (
+        <p className={styles.hint} data-testid="save-limit">
+          {t('places.limit', { max: PLACES_LIMIT })}
+        </p>
+      )}
       {refreshError && (
         <p className={styles.error} role="alert" data-testid="location-error">
           {t(`location.error.${refreshError}`)}

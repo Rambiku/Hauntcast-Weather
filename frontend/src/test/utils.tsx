@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { InitialEntry } from 'react-router-dom'
 import { vi } from 'vitest'
 import { LanguageProvider } from '../context/LanguageContext'
+import { PlacesProvider } from '../context/PlacesProvider'
 import riskMock from '../mocks/risk.json'
 import type { HazardAlert, RiskResponse } from '../types/api'
 
@@ -22,7 +23,9 @@ export function makeAlert(overrides: Partial<HazardAlert> = {}): HazardAlert {
 export function renderWithProviders(ui: ReactElement, entries: InitialEntry[] = ['/']) {
   return render(
     <LanguageProvider>
-      <MemoryRouter initialEntries={entries}>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={entries}>
+        <PlacesProvider>{ui}</PlacesProvider>
+      </MemoryRouter>
     </LanguageProvider>,
   )
 }

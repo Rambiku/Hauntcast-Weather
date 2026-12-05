@@ -596,17 +596,17 @@ ubicación en tiempo real y recomendaciones. **Objetivo: sábado 28 de noviembre
 
 ### M7 · Cuentas y notificaciones — *Gabriel (backend) + Luciana (frontend)* · **opcional**
 
-- [ ] Login opcional con Supabase Auth.
-- [ ] Guardar lugares (`user_locations`).
-- [ ] Avisar cuando un lugar guardado sube de nivel, aunque la app esté cerrada: notificación del navegador o correo
-  (`notifications`).
+- [ ] Login opcional con Supabase Auth. **No implementado**: ninguna necesidad concreta lo exige (los lugares guardados viven en el navegador y el Web Push es por dispositivo).
+- [x] Guardar lugares **sin cuenta**: en el navegador (`localStorage`), con id estable, sin duplicados, máximo 10. Distintos de la tabla `locations` (caché del backend).
+- [x] Avisar cuando un lugar guardado sube de nivel con la app abierta, en cualquier pantalla (dashboard, detalle de alerta y `/scenes`).
+- [ ] Avisar con la app cerrada (Web Push): implementado, probado en local con FCM real y **apagado en el primer despliegue** (sin VAPID, `/api/v1/push/config` responde `enabled: false` y la app no pide permiso). Activación posterior en [docs/deployment.md](docs/deployment.md) sección 7.
 
 **Solo si la Fase 2 está lista el martes 1 de diciembre.** Si no, se corta.
 
 ### M8 · Calidad y entrega — *los dos* · al final
 
 - [ ] Pruebas: unitarias y *property-based* de la escala y los proveedores (ver [Kiro](#15-cómo-usamos-kiro)).
-- [ ] Despliegue final con URL pública.
+- [ ] Despliegue final con URL pública. Preparado en el repositorio (Render + Vercel + Supabase): ver [docs/deployment.md](docs/deployment.md). Faltan los pasos que requieren acceso a Render, Vercel y Supabase (migración, seeder en español, auditoría de RLS, variables de entorno).
 - [ ] README traducido al inglés, con instrucciones para correr el proyecto.
 - [ ] Video de menos de 3 minutos en YouTube (sin música con copyright).
 - [ ] Escrito de cómo usamos Kiro (sale de `docs/bitacora-kiro.md`).

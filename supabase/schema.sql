@@ -136,6 +136,7 @@ CREATE TABLE public.prevention_recommendations (
     title character varying(200) NOT NULL,
     description text NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
+    description_es text,
     CONSTRAINT prevention_recommendations_severity_check CHECK (((severity)::text = ANY ((ARRAY['INFO'::character varying, 'LOW'::character varying, 'MODERATE'::character varying, 'HIGH'::character varying, 'CRITICAL'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.prevention_recommendations ALTER COLUMN id SET (pg_attver=134513544);
@@ -160,6 +161,51 @@ ALTER TABLE ONLY public.profiles ALTER COLUMN id SET (pg_attver=134299912);
 ALTER TABLE ONLY public.profiles ALTER COLUMN full_name SET (pg_attver=134299912);
 ALTER TABLE ONLY public.profiles ALTER COLUMN created_at SET (pg_attver=134299912);
 ALTER TABLE ONLY public.profiles ALTER COLUMN is_active SET (pg_attver=134299912);
+
+
+--
+-- Name: push_subscriptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    endpoint text NOT NULL,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    token_hash text NOT NULL,
+    lang text DEFAULT 'en'::text NOT NULL,
+    user_agent text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_success_at timestamp with time zone,
+    failure_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT push_subscriptions_failure_count_check CHECK ((failure_count >= 0)),
+    CONSTRAINT push_subscriptions_lang_check CHECK ((lang = ANY (ARRAY['en'::text, 'es'::text])))
+);
+
+
+--
+-- Name: push_watched_places; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_watched_places (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    subscription_id uuid NOT NULL,
+    place_key text NOT NULL,
+    name text NOT NULL,
+    region text,
+    country_code character(2) NOT NULL,
+    latitude numeric(10,7) NOT NULL,
+    longitude numeric(10,7) NOT NULL,
+    last_level smallint,
+    last_checked_at timestamp with time zone,
+    last_notified_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT push_watched_places_last_level_check CHECK (((last_level >= 0) AND (last_level <= 4))),
+    CONSTRAINT push_watched_places_latitude_check CHECK (((latitude >= ('-90')::numeric) AND (latitude <= (90)::numeric))),
+    CONSTRAINT push_watched_places_longitude_check CHECK (((longitude >= ('-180')::numeric) AND (longitude <= (180)::numeric))),
+    CONSTRAINT push_watched_places_place_key_check CHECK (((char_length(place_key) >= 1) AND (char_length(place_key) <= 80)))
+);
 
 
 --
@@ -331,6 +377,38 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: push_subscriptions push_subscriptions_endpoint_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_endpoint_key UNIQUE (endpoint);
+
+
+--
+-- Name: push_subscriptions push_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: push_watched_places push_watched_places_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_watched_places
+    ADD CONSTRAINT push_watched_places_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: push_watched_places push_watched_places_subscription_id_place_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_watched_places
+    ADD CONSTRAINT push_watched_places_subscription_id_place_key_key UNIQUE (subscription_id, place_key);
+
+
+--
 -- Name: locations unique_location; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -412,6 +490,20 @@ CREATE INDEX idx_notifications_user ON public.notifications USING btree (user_id
 --
 
 CREATE INDEX idx_prevention_category ON public.prevention_recommendations USING btree (category_id);
+
+
+--
+-- Name: idx_push_watched_places_checked; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_push_watched_places_checked ON public.push_watched_places USING btree (last_checked_at);
+
+
+--
+-- Name: idx_push_watched_places_subscription; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_push_watched_places_subscription ON public.push_watched_places USING btree (subscription_id);
 
 
 --
@@ -497,6 +589,14 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: push_watched_places push_watched_places_subscription_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_watched_places
+    ADD CONSTRAINT push_watched_places_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES public.push_subscriptions(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_locations user_locations_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -535,6 +635,27 @@ ALTER TABLE ONLY public.weather_alerts
 ALTER TABLE ONLY public.weather_observations
     ADD CONSTRAINT weather_observations_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.locations(id);
 
+
+--
+-- Name: push_subscriptions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: push_watched_places; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.push_watched_places ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: push_subscriptions, push_watched_places; Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON TABLE public.push_subscriptions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.push_watched_places FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_subscriptions TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.push_watched_places TO service_role;
 
 --
 -- PostgreSQL database dump complete

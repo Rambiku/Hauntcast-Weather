@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from core.exceptions import handle_supabase_unavailable
 
+from .constants import VALID_HAZARD_SLUGS
 from .repositories import HazardCategoryRepository
 
 # ---------------------------------------------------------------------------
@@ -75,6 +76,9 @@ class HazardListView(APIView):
         if _catalog_cache is None:
             repo = HazardCategoryRepository()
             rows = repo.list_all()
-            _catalog_cache = [_build_hazard_payload(r) for r in rows]
+            # The table may hold rows that are not part of the canonical catalog (for example the
+            # legacy upper-case codes created before the M1 seed). The contract promises exactly
+            # the 23 slugs of .kiro/steering/hazards.md, so anything else is left out.
+            _catalog_cache = [_build_hazard_payload(r) for r in rows if r.get("code") in VALID_HAZARD_SLUGS]
 
         return Response({"hazards": _catalog_cache}, status=status.HTTP_200_OK)

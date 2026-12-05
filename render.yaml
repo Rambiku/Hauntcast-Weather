@@ -1,0 +1,53 @@
+# Render Blueprint for the Django API (https://render.com/docs/blueprint-spec).
+# Secrets are NOT stored here: values marked `sync: false` are asked for in the
+# Render dashboard the first time the Blueprint is applied.
+services:
+  - type: web
+    name: hauntcast-api
+    runtime: python
+    # Assumption: free plan (spins down when idle; the first request after idle is slow).
+    plan: free
+    # Python 3.14.3 is the version tested locally. Render also reads .python-version.
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.3
+      - key: DEBUG
+        value: "False"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SECRET_KEY
+        generateValue: true
+      # Hostname of this service, e.g. hauntcast-api.onrender.com (no scheme).
+      # RENDER_EXTERNAL_HOSTNAME is trusted automatically; set this too if you add a custom domain.
+      - key: ALLOWED_HOSTS
+        sync: false
+      # Exact HTTPS origin of the Vercel deployment, e.g. https://hauntcast.vercel.app
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      # Server-side secret key (sb_secret_... or service_role). Never expose it to Vercel.
+      - key: SUPABASE_KEY
+        sync: false
+      # --- Web Push (M7) is NOT part of the first deploy. Without these variables the API answers
+      # GET /api/v1/push/config -> {"enabled": false}, the app never asks for notification permission
+      # and everything else (dashboard, saved places, in-app notices) works. To activate it later,
+      # add them by hand in Render -> hauntcast-api -> Environment (docs/deployment.md, section 7):
+      #   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY   from: python manage.py generate_vapid_keys
+      #   VAPID_SUBJECT                         mailto:you@example.com or an https:// URL
+      #   PUSH_DISPATCH_TOKEN                   long random secret, the same value as in GitHub Actions
+      # They are kept out of this Blueprint on purpose: a `sync: false` entry makes the dashboard ask
+      # for a value when the Blueprint is applied, which would block the first deploy.
+
+# The dispatch can also run as a Render Cron Job (a paid service type) instead of GitHub Actions:
+#   - type: cron
+#     name: hauntcast-push-dispatch
+#     runtime: python
+#     schedule: "*/15 * * * *"
+#     buildCommand: pip install -r requirements.txt
+#     startCommand: python manage.py dispatch_push
+#     envVars: (same variables as the web service, plus SUPABASE_URL and SUPABASE_KEY)

@@ -271,3 +271,36 @@ espacios internos. Un valor como `"Nivel  3"` (dos espacios) se mapea a 2.
 - `recommendation-source-check` (agente): al guardar `supabase/seed_recommendations.sql`, revisa que cada recomendación cite una fuente oficial y que los peligros MVP tengan antes, durante y después para PE, US y MX.
 
 Los patrones de ruta de los cuatro hooks se probaron contra rutas de ejemplo (con `/` y con `\`). Todavía no se comprobó que Kiro los cargue y los dispare dentro del IDE.
+
+## M8 · Despliegue (Render + Vercel + Supabase), recomendaciones en español y demo honesta
+
+**Qué se hizo:** spec `.kiro/specs/m8-deploy/`, guía `docs/deployment.md`, `render.yaml`, `frontend/vercel.json`, migración y seeder SQL con 300 traducciones, verificadores en `supabase/checks/`. Un sub-agente tradujo y escribió el seeder con un test que exige que sus 300 claves (peligro, país, fase, texto inglés) sean exactamente las del seed.
+**Qué detectó la verificación real:**
+- El endpoint `/api/v1/locations/test-connection/` devolvía filas de `countries` y el texto de las excepciones. Se eliminó, y los 503 y `sources_status` ya no muestran texto de excepciones (van al log).
+- `weather_categories` en Supabase tiene 31 filas: las 23 canónicas y 8 heredadas en mayúsculas (`HEAVY_RAIN`, `FLOOD`...). `/api/v1/hazards` las devolvía y rompía el contrato de 23 slugs. Ahora se filtran; la limpieza SQL queda documentada, sin ejecutar.
+- Las 300 recomendaciones de la base coinciden con el seed, sin duplicados ni faltantes. Los 5 cruces peligro x país que faltan (`huayco` US/MX, `tornado` PE/MX, `ciclon_tropical` PE) son omisiones intencionales.
+- La redirección a HTTPS activada solo con `DEBUG=False` rompía `http://localhost:8000` a quien no tuviera `DEBUG` en su `.env`. Ahora solo se activa con `RENDER=true` o `SECURE_SSL_REDIRECT=True`.
+- Con un PostgreSQL temporal aislado se probó la migración y el seeder en instalación nueva y en actualización, la repetición, y filas manipuladas (borrada, duplicada, texto editado): se reportan como UNMATCHED / AMBIGUOUS y no se escribe nada. La misma prueba demostró que un INSERT vacío distingue "bloqueado por RLS" (42501) de "permitido" (23502) sin escribir datos.
+**Pendiente (requiere acceso):** aplicar migración y seeder en Supabase real, correr la auditoría de RLS con la clave pública, crear los proyectos de Render y Vercel y pasar las pruebas de humo.
+
+## M7 · Lugares guardados y avisos de subida de riesgo (sin cuenta)
+
+**Qué se hizo:** spec `.kiro/specs/m7-saved-places/`. Primero se corrigió el aislamiento de los tests; después, lugares guardados en el navegador, avisos dentro de la app y Web Push por dispositivo. Un sub-agente hizo el backend de push con propiedad de archivos separada; la regla de "subida confirmada" se fijó antes en un archivo de casos compartido (`tests/fixtures/place_level_cases.json`, 25 casos) que leen los tests de Python y los de TypeScript, así las dos implementaciones no pueden divergir.
+**Hallazgos:**
+- El test de M0 sacaba `core.supabase_client` de `sys.modules` y lo dejaba reimportado: quedaban dos clases `SupabaseNotConfiguredError` y el decorador ya no reconocía la excepción, así que el 503 público se volvía un error sin manejar en la suite completa (2 fallos en `test_m1_catalog`). Ahora un fixture restaura el módulo original. La suite da 1461 passed en orden normal, inverso y tres órdenes aleatorios.
+- Con una fuente caída el motor sube el nivel a 2 ("lo desconocido nunca baja el riesgo"). Usar ese `overall_level` como referencia habría creado subidas falsas 0 → 2. La regla ignora `overall_level` en lecturas degradadas y solo mira alertas reales, y solo para subir.
+- El primer render de la App consultaba dos veces el lugar actual (pantalla principal y vigilante a la vez). Ahora el vigilante espera a la respuesta principal.
+- Chrome headless no puede suscribirse a FCM ("permission denied"). La entrega real se probó con Chrome con ventana fuera de pantalla: suscripción FCM real, app cerrada, una notificación mostrada por el service worker, sin duplicado al reintentar, sin aviso con fuente caída, baja que elimina la suscripción.
+**Números:** backend 1461 tests; frontend 336 tests (25 archivos); navegador 30/31 en headless (el que falla es la suscripción push, que headless no admite) y 9/9 de la cadena push con FCM real.
+**Pendiente (requiere acceso):** migración `20261205000000_add_push_alerts.sql` en Supabase y auditoría RLS; claves VAPID y `PUSH_DISPATCH_TOKEN` en Render; secreto y variable del workflow en GitHub; entrega desde el backend desplegado.
+
+## M7 · Ajustes finales para el primer despliegue
+
+**Qué se hizo:** la vigilancia de lugares guardados y los avisos pasaron de `MainScreen` a un proveedor montado sobre todas las rutas (`frontend/src/context/PlacesProvider.tsx`), así los avisos aparecen también en el detalle de alerta y en `/scenes`. Web Push queda apagado en el primer despliegue y se activa después siguiendo `docs/deployment.md` sección 7.
+**Hallazgos:**
+- Con el proveedor en la raíz, su efecto se ejecutaba antes de que el dashboard dijera qué lugar estaba cargando, y el vigilante consultaba ese lugar dos veces al abrir la app. La primera pasada se aplaza un tick y el planificador marca cada lugar antes de consultarlo: una sola pasada a la vez, como máximo una consulta por lugar cada 10 minutos.
+- Si `MainScreen` ya estaba montado, abrir un lugar con `?place=` no hacía nada (el efecto solo corría al montar). Ahora reacciona a la URL y luego limpia el parámetro.
+- El panel de push mostraba el botón de activar antes de saber si el servidor tenía claves. Ahora espera la respuesta de `/push/config`, y con `enabled: false` (o el backend caído) no hay botón ni se pide permiso.
+- La migración M7 solo revocaba privilegios. En un proyecto con la exposición automática de tablas desactivada, Django (`service_role`) no podía leer ni escribir. Se probó en un PostgreSQL aislado con las dos configuraciones: con el `GRANT` explícito, `service_role` puede leer, insertar, actualizar y borrar, y `anon` y `authenticated` reciben `permission denied`. `has_table_privilege('A,B')` es verdadero si se tiene CUALQUIERA de los privilegios: el auditor comprueba los cuatro por separado y usa `to_regclass` para no fallar antes de la migración.
+- Un `sync: false` en `render.yaml` hace que Render pida el valor al aplicar el Blueprint. Las variables de push salieron del Blueprint. El workflow programado no hace nada hasta que `PUSH_ENABLED=true` y el backend responde `enabled: true`.
+**Números:** backend 1489 tests (orden normal y aleatorio); frontend 346 tests en 26 archivos; build con `VERCEL=1`; navegador 14/14 contra el backend real sin VAPID y el Supabase real sin tablas push.

@@ -64,10 +64,18 @@ export interface CurrentWeather {
   error: string | null
 }
 
+export type RecommendationPhase = 'before' | 'during' | 'after'
+
 export interface Recommendation {
   before: string[]
   during: string[]
   after: string[]
+  /**
+   * Translations of the three lists. `es.<phase>[i]` translates `<phase>[i]`;
+   * an action without a Spanish text repeats its English text. Optional because a
+   * response saved before this field existed (sessionStorage) does not have it.
+   */
+  translations?: { es?: Partial<Record<RecommendationPhase, string[]>> }
   source: string
 }
 

@@ -1,4 +1,5 @@
 import riskMock from '../mocks/risk.json'
+import { normalizeApiBase } from './baseUrl'
 import { buildDemoRisk, demoParams } from '../lib/demo'
 import type {
   LocationResult,
@@ -19,7 +20,7 @@ function baseUrl(): string {
   // In dev the Vite proxy forwards /api to Django. In production the build
   // reads the backend origin from VITE_API_BASE_URL.
   if (import.meta.env.PROD) {
-    return (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
+    return normalizeApiBase(import.meta.env.VITE_API_BASE_URL as string | undefined)
   }
   return ''
 }
@@ -98,4 +99,87 @@ export async function fetchRecommendations(
   country: string,
 ): Promise<RecommendationResponse> {
   return getJson<RecommendationResponse>('/recommendations', { hazard, country })
+}
+
+// ---------------------------------------------------------------------------
+// Push alerts (M7). Only talks to our backend; the manage token never leaves this module's callers.
+// ---------------------------------------------------------------------------
+export interface PushConfig {
+  enabled: boolean
+  public_key: string | null
+}
+
+export interface PushPlacePayload {
+  key: string
+  name: string
+  region: string | null
+  country_code: string
+  lat: number
+  lon: number
+  /** Last valid level the browser knows for this place, or null. */
+  level: number | null
+}
+
+export interface PushSubscribeBody {
+  subscription: PushSubscriptionJSON
+  lang: 'en' | 'es'
+  places: PushPlacePayload[]
+}
+
+export interface PushRegistration {
+  id: string
+  token: string
+}
+
+async function sendJson<T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  token?: string,
+): Promise<T | null> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl()}${API_PREFIX}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch (cause) {
+    throw new ApiError(0, cause instanceof Error ? cause.message : 'Network error')
+  }
+  if (!response.ok) {
+    let message = response.statusText || `HTTP ${response.status}`
+    try {
+      message = ((await response.json()) as { error?: string }).error ?? message
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(response.status, message)
+  }
+  return response.status === 204 ? null : ((await response.json()) as T)
+}
+
+export async function fetchPushConfig(): Promise<PushConfig> {
+  return getJson<PushConfig>('/push/config', {})
+}
+
+export async function registerPush(body: PushSubscribeBody): Promise<PushRegistration> {
+  const result = await sendJson<{ id: string; token: string }>('POST', '/push/subscriptions', body)
+  if (!result) throw new ApiError(500, 'Empty answer')
+  return { id: result.id, token: result.token }
+}
+
+export async function syncPushPlaces(
+  registration: PushRegistration,
+  body: { lang: 'en' | 'es'; places: PushPlacePayload[] },
+): Promise<void> {
+  await sendJson('PUT', `/push/subscriptions/${encodeURIComponent(registration.id)}/places`, body, registration.token)
+}
+
+export async function deletePush(registration: PushRegistration): Promise<void> {
+  await sendJson('DELETE', `/push/subscriptions/${encodeURIComponent(registration.id)}`, undefined, registration.token)
 }

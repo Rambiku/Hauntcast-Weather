@@ -1,6 +1,7 @@
 import type { TranslateFn } from '../hooks/useTranslation'
 import type { Lang } from '../context/language'
 import type { HazardAlert } from '../types/api'
+import { isSimulated } from './demo'
 import { formatDateTime } from './time'
 
 /**
@@ -12,6 +13,29 @@ export function hazardName(alert: HazardAlert, t: TranslateFn): string {
     return t('hazard.ola_calor.estimated')
   }
   return t(`hazard.${alert.hazard}`)
+}
+
+/** "Official", "Estimated" or "Simulated": what kind of alert this is, in words. */
+export function kindLabel(alert: HazardAlert, t: TranslateFn): string {
+  if (isSimulated(alert)) return t('alert.simulated')
+  return alert.kind === 'official' ? t('alert.official') : t('alert.estimated')
+}
+
+/** Source shown to the user; a simulation is never attributed to a real service. */
+export function sourceName(alert: HazardAlert, t: TranslateFn): string {
+  return isSimulated(alert) ? t('source.demo') : alert.source
+}
+
+/**
+ * Headline of an alert. Demo alerts carry a fixed bilingual headline in the data;
+ * the interface shows the one in the active language instead.
+ */
+export function alertTitle(alert: HazardAlert, t: TranslateFn): string {
+  return isSimulated(alert) ? t('demo.alert.title') : alert.title
+}
+
+export function alertDescription(alert: HazardAlert, t: TranslateFn): string {
+  return isSimulated(alert) ? t('demo.alert.description') : alert.description
 }
 
 function formatRange(startIso: string, endIso: string, lang: Lang, t: TranslateFn): string {
@@ -26,6 +50,7 @@ function formatRange(startIso: string, endIso: string, lang: Lang, t: TranslateF
  * when both are unknown we say so instead of showing the query time.
  */
 export function periodText(alert: HazardAlert, lang: Lang, t: TranslateFn): string {
+  if (isSimulated(alert)) return t('period.simulated')
   const { starts_at: start, ends_at: end } = alert
   if (alert.hazard === 'sismo' && start) {
     return t('period.occurred', { time: formatDateTime(start, lang) })
@@ -43,7 +68,8 @@ export function peakText(alert: HazardAlert, lang: Lang, t: TranslateFn): string
 }
 
 export function issuedText(alert: HazardAlert, lang: Lang, t: TranslateFn): string | null {
-  if (!alert.issued_at) return null
+  // A simulation was not issued by anybody.
+  if (isSimulated(alert) || !alert.issued_at) return null
   const date = new Date(alert.issued_at)
   if (Number.isNaN(date.getTime())) return null
   // A date-only source must not show an invented clock time.
@@ -69,6 +95,7 @@ function kmText(km: number): string {
 
 /** What the alert covers. Regional events are never presented as "at your location". */
 export function scopeText(alert: HazardAlert, t: TranslateFn): string | null {
+  if (isSimulated(alert)) return null
   switch (alert.scope) {
     case 'point':
       return t('scope.point')
