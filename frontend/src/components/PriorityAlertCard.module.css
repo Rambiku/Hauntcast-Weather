@@ -203,3 +203,9 @@
   font-size: 0.9rem;
   font-weight: 700;
 }
+
+.simulated {
+  color: #fcd34d;
+  border: 2px dashed currentColor;
+  background: rgb(252 211 77 / 0.12);
+}

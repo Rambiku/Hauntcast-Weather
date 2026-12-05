@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef } from 'react'
+import { Link, useLocation as useRouterLocation, useNavigate } from 'react-router-dom'
 import { useLocation } from '../hooks/useLocation'
 import { useRisk } from '../hooks/useRisk'
 import { useTranslation } from '../hooks/useTranslation'
@@ -10,6 +10,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner'
 import { RiskBadge } from '../components/RiskBadge'
 import { LocationBar } from '../components/LocationBar'
 import { PriorityAlertCard } from '../components/PriorityAlertCard'
+import { SavedPlaces } from '../components/SavedPlaces'
 import { SourceWarning } from '../components/SourceWarning'
 import { WeatherCard } from '../components/WeatherCard'
 import type { Lang } from '../context/language'
@@ -17,6 +18,9 @@ import { pickTopAlert } from '../lib/alerts'
 import { hazardName } from '../lib/alertInfo'
 import { deriveAtmosphere, setAtmosphere } from '../lib/atmosphere'
 import { demoParams } from '../lib/demo'
+import { usePlaces } from '../context/places'
+import { placeFromLocation, type SavedPlace } from '../lib/places'
+import { localizedActions } from '../lib/recommendations'
 import { countryName } from '../lib/country'
 import type { Location, RiskResponse } from '../types/api'
 import styles from './MainScreen.module.css'
@@ -30,11 +34,12 @@ function locationName(location: Location, lang: Lang): string {
 }
 
 function WhatToDoNow({ risk }: { risk: RiskResponse }) {
-  const { t } = useTranslation()
+  const { t, lang } = useTranslation()
   const top = pickTopAlert(risk.alerts)
   if (!top) return null
 
-  const during = risk.recommendations[top.hazard]?.during ?? []
+  // Language is applied here, when rendering, so it follows the toggle at once.
+  const during = localizedActions(risk.recommendations[top.hazard], 'during', lang)
   const source = risk.recommendations[top.hazard]?.source
 
   return (
@@ -71,6 +76,46 @@ export function MainScreen() {
   const risk = useRisk(coords, loc.refreshNonce)
 
   const data = risk.data
+
+  // --- M7: saved places (this device only). Monitoring and notices live in the app shell
+  // (context/PlacesProvider.tsx) so they keep working on every screen. -----------------------
+  const { saved, reportDashboard } = usePlaces()
+  const currentPlace = useMemo(() => (data ? placeFromLocation(data.location) : null), [data])
+  const currentId = currentPlace?.id ?? null
+  const currentSaved = currentId !== null && saved.has(currentId)
+
+  // Hand the answer this screen already loaded to the shell: it judges the visible place with it
+  // and its watcher leaves that place alone while this screen is mounted.
+  const mainSettled = !loc.loading && (!coords || data !== null || risk.error !== null)
+  useEffect(() => {
+    reportDashboard({ risk: data, settled: mainSettled })
+  }, [data, mainSettled, reportDashboard])
+  useEffect(() => () => reportDashboard(null), [reportDashboard])
+
+  const openPlace = (place: SavedPlace) => loc.selectManual({ lat: place.lat, lon: place.lon })
+
+  // `?place=<id>` opens that saved place: a notice clicked on any screen, or a push notification.
+  // Handled every time it appears (the dashboard may already be mounted), then removed from the URL.
+  const navigate = useNavigate()
+  const { search: routeSearch } = useRouterLocation()
+  const firstRender = useRef(true)
+  useEffect(() => {
+    const fromRouter = new URLSearchParams(routeSearch).get('place')
+    const fromAddressBar = firstRender.current ? new URLSearchParams(window.location.search).get('place') : null
+    firstRender.current = false
+    const wanted = fromRouter ?? fromAddressBar
+    if (!wanted) return
+    const place = saved.places.find((p) => p.id === wanted)
+    if (place) loc.selectManual({ lat: place.lat, lon: place.lon })
+    if (fromRouter) {
+      const rest = new URLSearchParams(routeSearch)
+      rest.delete('place')
+      const next = rest.toString()
+      navigate({ pathname: '/', search: next ? `?${next}` : '' }, { replace: true })
+    }
+    // Reacts to the URL only; `saved.places` is read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSearch])
 
   // The background follows the featured alert (or the real weather).
   useEffect(() => {
@@ -119,6 +164,15 @@ export function MainScreen() {
             refreshing={loc.refreshing}
             refreshError={loc.refreshError}
             onUpdate={loc.requestFreshPosition}
+            save={
+              demo || !currentPlace
+                ? undefined
+                : {
+                    saved: currentSaved,
+                    disabled: !currentSaved && saved.limitReached,
+                    onToggle: () => (currentSaved ? saved.remove(currentPlace.id) : void saved.save(currentPlace)),
+                  }
+            }
           />
         </div>
 
@@ -195,7 +249,8 @@ export function MainScreen() {
 
   return (
     <div className={styles.screen}>
-      {risk.risenTo !== null && (
+      {/* The in-app notice of a saved place replaces the generic banner for that place. */}
+      {risk.risenTo !== null && !currentSaved && (
         <div className={styles.riseBanner} role="alert" data-testid="rise-banner">
           <span>⚠ {t('level.rose', { level: risk.risenTo })}</span>
           <button type="button" onClick={risk.dismissRise}>
@@ -204,7 +259,11 @@ export function MainScreen() {
         </div>
       )}
 
+
+
       {body}
+
+      <SavedPlaces places={saved.places} currentId={currentId} onOpen={openPlace} onRemove={saved.remove} />
 
       <footer className={styles.footer}>
         {coords && (

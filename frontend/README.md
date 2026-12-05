@@ -115,8 +115,16 @@ $env:VITE_API_BASE_URL = "https://your-backend.example.com"
 npm run build
 ```
 
-The backend's `CORS_ALLOWED_ORIGINS` (in `config/settings.py`) must then include
-the frontend's origin. `frontend/.env.example` documents the variable.
+The backend's `CORS_ALLOWED_ORIGINS` environment variable (read in `config/settings.py`)
+must then include the frontend's exact origin. `frontend/.env.example` documents
+`VITE_API_BASE_URL`. On Vercel the build **fails** if it is missing, is not `https://`
+or has a path. Vercel settings (root `frontend`, Node 24.x, `npm ci`, `npm run build`,
+`dist`, SPA fallback) live in `frontend/vercel.json`; the full runbook is
+[`docs/deployment.md`](../docs/deployment.md).
+
+## Saved places and risk-rise alerts (M7)
+
+The save button is in the location bar; the list of saved places appears under the dashboard. They are kept in `localStorage` (key `hauntcast.places`) and need no account. The app checks the saved places while it is open, on every screen (the monitoring and the notices live in `src/context/PlacesProvider.tsx`, mounted above the routes in `main.tsx`), and shows a notice when the level rises. `public/sw.js` is the service worker that shows Web Push notifications with the app closed; the permission prompt appears only after the user presses *Turn on alerts on this device*. The button only appears when `/api/v1/push/config` says `enabled: true`, so before Web Push is activated the browser is never asked for permission. Rules, API and deployment: `docs/api-contract.md` and `docs/deployment.md` (sections 6 and 7).
 
 ## Scripts
 

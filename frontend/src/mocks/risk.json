@@ -13,7 +13,7 @@
     "source": "open_meteo",
     "observed_at": "2026-11-25T13:45:00Z",
     "temperature_c": 17.2,
-    "apparent_temperature_c": 16.0,
+    "apparent_temperature_c": 16,
     "relative_humidity_pct": 38,
     "weather_code": 2,
     "is_day": true,
@@ -27,9 +27,21 @@
     "error": null
   },
   "sources_status": [
-    { "source": "senamhi", "ok": true, "error": null },
-    { "source": "open_meteo", "ok": true, "error": null },
-    { "source": "usgs", "ok": false, "error": "Request timed out" }
+    {
+      "source": "senamhi",
+      "ok": true,
+      "error": null
+    },
+    {
+      "source": "open_meteo",
+      "ok": true,
+      "error": null
+    },
+    {
+      "source": "usgs",
+      "ok": false,
+      "error": "Request timed out"
+    }
   ],
   "alerts": [
     {
@@ -95,7 +107,23 @@
         "Do not return to your home until INDECI or your municipality confirms it is safe.",
         "Report structural damage to infrastructure (bridges, roads) to your municipality."
       ],
-      "source": "INDECI"
+      "source": "INDECI",
+      "translations": {
+        "es": {
+          "before": [
+            "Identifica si tu casa está cerca de una quebrada, un cauce seco o una ladera empinada.",
+            "Conoce las rutas de evacuación de tu distrito y el punto de reunión más cercano."
+          ],
+          "during": [
+            "Aléjate de inmediato de quebradas, canales y laderas cuando empiece la lluvia fuerte.",
+            "No intentes cruzar un huayco activo a pie ni en vehículo."
+          ],
+          "after": [
+            "No vuelvas a tu casa hasta que INDECI o tu municipalidad confirmen que es seguro.",
+            "Informa a tu municipalidad de los daños en puentes, caminos y otra infraestructura."
+          ]
+        }
+      }
     },
     "lluvia_intensa": {
       "before": [
@@ -110,12 +138,37 @@
         "Do not enter flooded areas until authorities confirm it is safe.",
         "Check for structural damage to your home before re-entering."
       ],
-      "source": "INDECI"
+      "source": "INDECI",
+      "translations": {
+        "es": {
+          "before": [
+            "Limpia las canaletas y los desagües de tu casa para evitar obstrucciones.",
+            "Prepara un kit de emergencia con linterna, agua potable y documentos importantes."
+          ],
+          "during": [
+            "Quédate en un lugar cerrado y aléjate de las ventanas.",
+            "No cruces ríos, quebradas ni calles inundadas a pie ni en vehículo."
+          ],
+          "after": [
+            "No entres a zonas inundadas hasta que las autoridades confirmen que es seguro.",
+            "Revisa si tu casa tiene daños estructurales antes de volver a entrar."
+          ]
+        }
+      }
     }
   },
   "emergency_numbers": [
-    { "label": "Fire Department (Bomberos)", "number": "116" },
-    { "label": "National Police (PNP)", "number": "105" },
-    { "label": "SAMU (ambulances – MINSA)", "number": "106" }
+    {
+      "label": "Fire Department (Bomberos)",
+      "number": "116"
+    },
+    {
+      "label": "National Police (PNP)",
+      "number": "105"
+    },
+    {
+      "label": "SAMU (ambulances – MINSA)",
+      "number": "106"
+    }
   ]
 }

@@ -258,3 +258,5 @@ used, so that `manage.py check` and the development server start successfully ev
 5. WHEN the development server starts without Supabase credentials in the environment, THE server
    SHALL start correctly; errors related to missing credentials SHALL occur only when an endpoint
    that requires Supabase is actually called.
+
+> **M8 update.** The `/api/v1/locations/test-connection/` diagnostic endpoint described here was removed (it exposed table rows and exception text). Use `/healthz` for liveness and `supabase/checks/check_data.py` for data checks. See `.kiro/specs/m8-deploy/`.

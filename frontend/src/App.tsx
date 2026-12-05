@@ -3,6 +3,7 @@ import { Route, Routes, useLocation as useRoute } from 'react-router-dom'
 import logoUrl from './assets/rambiku-logo.png'
 import { Cracks, WeatherEffects } from './components/WeatherEffects'
 import { LanguageToggle } from './components/LanguageToggle'
+import { PlaceNotices } from './components/PlaceNotices'
 import { ScrollingBackground } from './components/ScrollingBackground'
 import { useBackgroundMotion } from './hooks/useBackgroundMotion'
 import { useTranslation } from './hooks/useTranslation'
@@ -75,6 +76,8 @@ export default function App() {
             <LanguageToggle />
           </div>
         </header>
+        {/* Saved-place notices: in the shell, so they show on the dashboard, the detail and /scenes. */}
+        <PlaceNotices />
         <main className={styles.main}>
           <Routes>
             <Route path="/" element={<MainScreen />} />

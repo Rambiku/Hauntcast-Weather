@@ -9,7 +9,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import handle_supabase_unavailable
-from core.supabase_client import SupabaseNotConfiguredError, get_client
 
 from .cache import location_cache, normalize_query, round_coords
 from .external import ExternalServiceError, reverse_geocode, search_cities
@@ -91,27 +90,6 @@ def resolve_location(lat: float, lon: float) -> dict:
 
     location_cache.set(cache_key, result)
     return result
-
-
-class SupabaseConnectionView(APIView):
-    """Test endpoint to verify Supabase connectivity (from M0, unchanged)."""
-
-    @handle_supabase_unavailable
-    def get(self, request):
-        try:
-            result = get_client().table("countries").select("*").limit(5).execute()
-            return Response({
-                "success": True,
-                "message": "Conexión con Supabase exitosa",
-                "data": result.data,
-            })
-        except SupabaseNotConfiguredError:
-            raise
-        except Exception as e:
-            return Response(
-                {"success": False, "error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
 
 class ResolveView(APIView):

@@ -82,7 +82,7 @@ class RiskView(APIView):
         except Exception as exc:  # noqa: BLE001 - last-resort guard
             logger.exception("Unexpected error computing risk for (%s, %s)", lat, lon)
             return Response(
-                {"error": "Risk engine unavailable", "detail": str(exc)},
+                {"error": "Risk engine unavailable", "detail": "Unexpected error"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -120,18 +120,24 @@ class RiskView(APIView):
                 if data is not None:
                     recommendations[slug] = data
         except Exception as exc:  # noqa: BLE001
+            logger.error("Recommendations lookup failed: %s", exc)
             recommendations = {}
             aux_statuses.append(
-                alert_engine.SourceStatus(source="recommendations", ok=False, error=str(exc))
+                alert_engine.SourceStatus(
+                    source="recommendations", ok=False, error="Data source unavailable"
+                )
             )
 
         emergency_numbers: list = []
         try:
             emergency_numbers = _emergency_repo.list_by_country(location["country_code"])
         except Exception as exc:  # noqa: BLE001
+            logger.error("Emergency numbers lookup failed: %s", exc)
             emergency_numbers = []
             aux_statuses.append(
-                alert_engine.SourceStatus(source="emergency_numbers", ok=False, error=str(exc))
+                alert_engine.SourceStatus(
+                    source="emergency_numbers", ok=False, error="Data source unavailable"
+                )
             )
 
         all_statuses = alerts_result.sources_status + aux_statuses

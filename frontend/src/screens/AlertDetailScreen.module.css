@@ -145,3 +145,23 @@
 .phase li + li {
   margin-top: 0.375rem;
 }
+
+.kindLine {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.kindTag {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.simulated {
+  color: #fcd34d;
+  border: 2px dashed currentColor;
+  background: rgb(252 211 77 / 0.12);
+}

@@ -22,6 +22,9 @@ export interface DemoParams {
 
 const MAX_EXTRA = 4
 
+/** HazardAlert.source of every simulated alert. */
+export const DEMO_SOURCE = 'demo'
+
 /** `slug:level` pairs, each capped at the main level so the main hazard stays first. */
 function parseAlso(raw: string | null, main: string, mainLevel: Level): DemoHazard[] {
   if (!raw) return []
@@ -48,6 +51,27 @@ export function demoParams(search: string = typeof window === 'undefined' ? '' :
   return { hazard: demo, level, also: parseAlso(params.get('also'), demo, level) }
 }
 
+/** True for the alerts built by demo mode (`source === 'demo'`), whatever the URL says. */
+export function isSimulated(alert: Pick<HazardAlert, 'source'>): boolean {
+  return alert.source === DEMO_SOURCE
+}
+
+/**
+ * The demo query string (`?demo=..&level=..&also=..`, only those keys, only when valid)
+ * to carry over when opening an alert and coming back, so the simulation survives
+ * navigation and reloads. Empty string outside demo mode.
+ */
+export function demoSearch(search: string = typeof window === 'undefined' ? '' : window.location.search): string {
+  const params = new URLSearchParams(search)
+  if (demoParams(search) === null) return ''
+  const kept = new URLSearchParams()
+  for (const key of ['demo', 'level', 'also']) {
+    const value = params.get(key)
+    if (value !== null) kept.set(key, value)
+  }
+  return `?${kept.toString()}`
+}
+
 export function buildDemoRisk(demo: DemoParams, recommendation: Recommendation | null): RiskResponse {
   const base = structuredClone(riskMock) as unknown as RiskResponse
   const now = new Date().toISOString()
@@ -69,7 +93,7 @@ export function buildDemoRisk(demo: DemoParams, recommendation: Recommendation |
     hazard,
     level,
     kind: 'official',
-    source: 'demo',
+    source: DEMO_SOURCE,
     issued_at: now,
     title: 'Simulated alert (demo mode) / Alerta simulada (modo demo)',
     description: 'This alert is simulated to show the interface.',

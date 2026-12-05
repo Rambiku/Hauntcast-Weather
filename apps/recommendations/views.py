@@ -29,7 +29,10 @@ class RecommendationDetailView(APIView):
 
     Responses
     ---------
-    200  {hazard, country, before, during, after, source}
+    200  {hazard, country, before, during, after, source, translations}
+         `translations.es` has the same three phases as the English lists, with
+         the same order and length (item `i` translates item `i`); an action
+         without a Spanish text repeats its English text.
     400  {"error": "Missing required parameter: hazard"}
     400  {"error": "Missing required parameter: country"}
     400  {"error": "Invalid hazard slug"}
@@ -89,6 +92,8 @@ class RecommendationDetailView(APIView):
                 "during": data["during"],
                 "after": data["after"],
                 "source": data["source"],
+                "translations": data.get("translations")
+                or {"es": {p: list(data[p]) for p in ("before", "during", "after")}},
             },
             status=status.HTTP_200_OK,
         )

@@ -281,7 +281,9 @@ class TestRecommendationDetailView:
             resp = _rec_view({"hazard": "huayco", "country": "PE"})
 
         assert resp.status_code == 200
-        assert set(resp.data.keys()) == {"hazard", "country", "before", "during", "after", "source"}
+        assert set(resp.data.keys()) == {
+            "hazard", "country", "before", "during", "after", "source", "translations",
+        }
 
     def test_200_hazard_and_country_echoed(self):
         with patch(

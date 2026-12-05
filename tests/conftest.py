@@ -5,6 +5,12 @@ from __future__ import annotations
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _no_https_redirect(settings):
+    """Tests call the API over plain http: production's SECURE_SSL_REDIRECT must not apply."""
+    settings.SECURE_SSL_REDIRECT = False
+
+
 @pytest.fixture()
 def supabase_env(monkeypatch):
     """Set fake Supabase credentials in the environment for tests that need them.

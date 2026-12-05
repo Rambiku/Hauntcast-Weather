@@ -1,4 +1,4 @@
-﻿"""Tests for the M4 alert engine (services/alert_engine.py).
+"""Tests for the M4 alert engine (services/alert_engine.py).
 
 Layout (later subtasks append new sections at the end of the file):
 
@@ -915,7 +915,9 @@ class TestRiskEndpoint:
         assert body["recommendations"] == {}
         assert body["overall_level"] == 3
         last = body["sources_status"][-1]
-        assert last == {"source": "recommendations", "ok": False, "error": str(exc)}
+        # The raw exception text stays in the log; the response only says the source failed.
+        assert last == {"source": "recommendations", "ok": False, "error": "Data source unavailable"}
+        assert str(exc) not in str(body)
         provider_sources = [s["source"] for s in body["sources_status"][:-1]]
         assert "recommendations" not in provider_sources
 
@@ -930,7 +932,8 @@ class TestRiskEndpoint:
         last = body["sources_status"][-1]
         assert last["source"] == "emergency_numbers"
         assert last["ok"] is False
-        assert last["error"] == str(exc)
+        assert last["error"] == "Data source unavailable"
+        assert str(exc) not in str(body)
 
     def test_both_auxiliary_failures_keep_order_after_providers(self) -> None:
         with _risk_env(
@@ -992,7 +995,7 @@ class TestRiskEndpoint:
         with _risk_env(compute=RuntimeError("x")):
             resp = _get()
         assert resp.status_code == 503
-        assert resp.json() == {"error": "Risk engine unavailable", "detail": "x"}
+        assert resp.json() == {"error": "Risk engine unavailable", "detail": "Unexpected error"}
 
     def test_every_response_body_is_non_empty_json(self) -> None:
         scenarios = [
